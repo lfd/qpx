@@ -217,7 +217,7 @@ static int qpx_mod_add_pads(void *sess, struct pad_list_s *plist)
 		return q->clk ? RC_OK : RC_ERROR;
 	}
 	if (!strcmp(plist->name, "qpx_t0"))
-		return qpx_hub_pads(q, plist->pads);
+		return qpx_hub_pads(q, plist->index, plist->pads);
 	if (!strcmp(plist->name, "qpx_chan"))
 		return qpx_sim_pads(q, plist->index, plist->pads);
 	if (!strcmp(plist->name, "qpx_link"))

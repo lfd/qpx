@@ -22,6 +22,7 @@ struct qpx_node {
 	enum qpx_node_role role;
 	int segment;
 	struct qpx_node_link link;
+	char *t0;		/* a unit's qpx_t0 pad, which the hub drives */
 	uint32_t out;		/* what a decoder publishes; a unit has a pad */
 	uint32_t *view;		/* and what it is handed, `segments` long */
 	union {
@@ -36,8 +37,8 @@ struct qpx {
 	clk_edge_state_t edge;
 	int serving;		/* the control channel was asked for */
 	struct qcp_server srv;
+	int t0_held;		/* 1 = frozen at 0, 0 = running */
 
-	struct qpx_hub hub;
 	struct qpx_link link;
 	struct qpx_sim sim;
 	struct qpx_config_system *config;
