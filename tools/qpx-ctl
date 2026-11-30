@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Control QPX units over QCP."""
+
+import argparse
+import fnmatch
+import sys
+
+from qpx.lib import Stopwatch, add_system_arg, note, printed, say
+from qpx.qab import Qab
+from qpx.qcp import ALL_UNITS, ARM_LEAD, RUN_TIMEOUT, System
+
+SIMPLE = ("ping", "id", "halt", "stat", "stop")
+
+# The operations of a unit and of a system, which is every unit at once.
+UNIT_OPS = tuple(sorted(SIMPLE + ("arm", "load", "run", "wait_online")))
+
+# Ops that work from any role; every other op waits to own its session.
+OBSERVER_OPS = ("ping", "id", "stat", "wait_online")
+
+# The T=0 hub's lines on the control channel.
+HUB_OPS = ("hold", "go")
+
+# Ops whose positional argument is a .qab.
+TAKES_QAB = ("load", "run")
+
+TIMEOUTS = {"run": RUN_TIMEOUT, "wait_online": 60.0}
+DEFAULT_TIMEOUT = 10.0
+
+# Outcomes a histogram shows before it collapses the tail.
+HIST_ROWS = 32
+
+
+def hub_cmd(system, op):
+    ret = system.hold() if op == "hold" else system.go()
+    if not ret:
+        say(f"hub: {op} failed")
+        return False
+    return True
+
+
+def sim_done(ok, done):
+    if not ok:
+        return False
+    print(f"sim: {done}")
+    return True
+
+
+def qubit_index(cfg, name):
+    """A qubit's index in the model, from its name or the number itself."""
+    order = cfg.qubits or ()
+    if name in order:
+        return order.index(name)
+    try:
+        n = int(name, 0)
+    except ValueError:
+        return None
+    return n if 0 <= n < len(order) else None
+
+
+def sim_inject(cfg, sim, arg):
+    """List, remove or add a fault at an absolute tick or a decoder round."""
+    if arg[:1] == ["list"]:
+        lines = sim.inject_list()
+        if lines is None:
+            return False
+        if not lines:
+            print("sim: nothing armed")
+            return True
+        for line in lines:
+            print(f"sim: {line}")
+        return True
+    if arg[:1] == ["remove"]:
+        if len(arg) == 1:
+            ret = sim.inject_remove()
+            return sim_done(ret, "nothing armed")
+        ret = sim.inject_remove(arg[1])
+        return sim_done(ret, f"fault {arg[1]} disarmed")
+    if len(arg) != 4:
+        say("inject add: <tick>|@<round>[+<off>] <qubit> <X|Y|Z>, one fault")
+        return False
+    at, qubit, pauli = arg[1], arg[2], arg[3].upper()
+    q = qubit_index(cfg, qubit)
+    if q is None:
+        say(f"inject add: {qubit} is not a qubit of this system")
+        return False
+    if pauli not in ("X", "Y", "Z"):
+        say(f"inject add: {arg[3]} is not X, Y or Z")
+        return False
+    if not at.startswith("@"):
+        try:
+            at = int(at, 0)
+        except ValueError:
+            say(f"inject add: {at} is not a tick")
+            return False
+    fid = sim.inject_add(at, q, pauli)
+    ret = fid is not None
+    return sim_done(ret, f"fault {fid}: {pauli} on {qubit} at {at}")
+
+
+def sim_cmd(cfg, sim, op, arg, seed):
+    """reseed or inject against the simulation."""
+    if sim is None:
+        say("no [sim] in the system; there is no simulation to ask")
+        return False
+    if op == "reseed":
+        if arg:
+            try:
+                seed = int(arg[0], 0)
+            except ValueError:
+                say(f"reseed: {arg[0]} is not a seed")
+                return False
+        ret = sim.seed(seed)
+        return sim_done(ret, f"reseeded {seed}, register cleared")
+    if arg[:1] not in (["add"], ["list"], ["remove"]):
+        say("inject: 'add <tick>|@<round>[+<off>] <qubit> <X|Y|Z>', "
+            "'list' or 'remove [id|list]'")
+        return False
+    return sim_inject(cfg, sim, arg)
+
+
+def report_run(unit, qab, st, shots):
+    """Print what a run did; a single shot is judged against its .unittest."""
+    ut = qab.for_unit(unit.unit).expected if shots == 1 else {}
+    fails = st.against(ut)
+
+    ran = f"ran {shots} shot" + ("" if shots == 1 else "s")
+    detail = f"pc {st.pc}, {st.pulses} pulses, {st.cycles} cycles"
+    if st.shots and st.shots != shots:
+        detail += f", {st.shots} committed"
+    if fails:
+        print(f"{unit.who}  {qab.name} {ran}, FAILED "
+              f"({'; '.join(fails)})")
+        return False
+    print(f"{unit.who}  {qab.name} {ran}"
+          f"{', passed' if ut else ''} ({detail})")
+    return True
+
+
+def collect(system, qab, args):
+    """Show, and with --hist-out write, a finished run's histogram."""
+    if qab is not None:
+        ret = system.covers(qab)
+        if not ret:
+            return False
+    hist = system.histogram(qab)
+    if hist is None:
+        return False
+    if not len(hist):
+        print("no results collected")
+        return False
+    if args.hist_out:
+        hist.write(args.hist_out)
+        say(f"{args.hist_out}: {len(hist)} shots, "
+            f"{len(hist.bits)} qubits named")
+    rows = 0 if args.verbose else args.hist_rows
+    print(f"  {len(hist)} of {args.shots} shot(s)")
+    hist.show(globs(args.hist_qubits), rows or None)
+    return True
+
+
+def globs(spec):
+    """Comma-separated shell patterns as a predicate over qubit names."""
+    if spec is None:
+        return None
+    pats = [s.strip() for s in spec.split(",") if s.strip()]
+    return lambda q: any(fnmatch.fnmatchcase(q, p) for p in pats)
+
+
+def simple_op(unit, args):
+    """One operation against one unit, and what to say about it."""
+    sw = Stopwatch()
+
+    if args.op == "stat":
+        st = unit.stat()
+        if st is None:
+            return 1
+        print(f"{unit.who}  {st.status}, fault {st.fault}, pc {st.pc}, "
+              f"{st.pulses} pulses, {st.cycles} cycles, {st.shots} shots, "
+              f"result 0x{st.result:x}, "
+              f"{f'held at {st.timebase}' if st.held else f'timebase {st.timebase}'}")
+        return 0
+
+    if args.op == "id":
+        print(f"{unit.who}  {unit.impl} {unit.version}, role {unit.role}")
+        return 0
+
+    if args.op == "arm":
+        done = unit.arm(args.lead, args.shots)
+        suffix = f"armed for {args.shots} shot(s)"
+    else:
+        done = getattr(unit, args.op)()
+        suffix = {"ping": "alive", "halt": "halting",
+                  "stop": "stopped"}[args.op]
+
+    if not done:
+        if args.op == "halt":
+            say(f"{unit.who}  no confirmation; it may have halted")
+        return 1
+    note(f"{unit.who}  {suffix} ({sw})")
+    return 0
+
+
+def hist_frame(args):
+    """The live frame: the final view's filter, the rows always capped."""
+    keep = globs(args.hist_qubits)
+    rows = args.hist_rows or HIST_ROWS
+    return lambda hist: printed(hist.show, keep, rows)
+
+
+def cmd_run(system, qab, timeout, args):
+    """Every targeted unit's program, started on one T=0 release."""
+    shots = args.shots
+    stats = system.run_live(qab, shots, timeout, hist_frame(args),
+                            live=not args.no_live)
+    if stats is None:
+        return 1
+
+    rc = 0
+    stopped, committed = {}, 0
+    for unit, st in zip(system.units, stats):
+        stopped[unit.unit] = st.cycles
+        committed += st.shots
+        ret = report_run(unit, qab, st, shots)
+        if not ret:
+            rc = 1
+
+    # A program with no `shot` commits nothing.
+    if committed:
+        ret = collect(system, qab, args)
+        if not ret:
+            rc = 1
+    if len(system.units) > 1:
+        ret = rendezvous(stopped)
+        if not ret:
+            rc = 1
+    return rc
+
+
+def rendezvous(stopped):
+    """Whether every active unit stopped at the same tick."""
+    active = {u: c for u, c in stopped.items() if c}
+    ticks = set(active.values())
+    if len(ticks) > 1:
+        print("system: units stopped at different ticks: " +
+              ", ".join(f"u{u}={c}" for u, c in sorted(stopped.items())))
+        return False
+    idle = f", {len(stopped) - len(active)} idle" if len(active) < len(stopped) \
+        else ""
+    if len(active) > 1:
+        print(f"system: {len(active)} units stopped together at "
+              f"{ticks.pop()} cycles{idle}")
+    elif active:
+        print(f"system: unit {next(iter(active))} stopped at "
+              f"{ticks.pop()} cycles{idle}")
+    else:
+        print("system: all units idle")
+    return True
+
+
+HELP = """
+`unit` and `system` take the same operations: a system is every unit at once,
+and the exit code is the worst of their answers.
+
+  ping                  is it alive; the reply names the unit
+  id                    the endpoint's version string
+  stat                  engine snapshot: status, fault, stop pc, fires,
+                        cycles, timebase, and whether T=0 is held
+  load <prog.qab>       the program the container declares for each targeted
+                        unit (whose engine must be halted)
+  arm [lead]            arm at absolute tick `lead` (default %(lead)d) for
+                        --shots shots; only legal while the hub holds T=0
+  stop                  force the engine to halt; allowed while it runs
+  halt                  shut the unit down - in simulation this ends the
+                        simulator, so it is how a run is terminated
+  run <prog.qab>        the whole ceremony: hold, load, arm every targeted
+                        unit, release once, then judge each run against the
+                        program's own .unittest declarations. Over a system
+                        the joint stop tick is judged too - units on a
+                        congruent schedule must halt at the same cycle
+                        count. With --shots the batch is reported and not
+                        judged: those declarations describe a single shot
+  wait_online           keep trying to open a session until one does; the
+                        readiness gate after starting a simulation
+
+The results come back the same way whatever the shot count: a histogram,
+over the whole system, of what the units committed. A program with no `shot`
+commits nothing and gets none. While a batch streams, a terminal shows the
+histogram live; --no-live keeps that to a progress note per arrival.
+--hist-qubits picks the columns and sums over the rest, so hiding the
+ancillas marginalises them out rather than dropping shots; --hist-out writes
+the words and the qubit map, which is every view the run can answer, not the
+one it was asked for.
+
+`hub` takes hold and go: freeze every timebase (the stopped value stays
+readable), and release T=0 so timebases restart from 0 and armed units run.
+
+`sim` is the simulation itself, the one target that is not a machine. Its
+reseed restarts the model's randomness and clears the register, which is
+what makes two experiments the same experiment: the same seed from the same
+state gives the same run, without restarting anything.
+
+examples
+  qpx-ctl system wait_online                      after 'make sim'
+  qpx-ctl system stat                             where is everyone
+  qpx-ctl system run build/qpx/demos/rendezvous.qab
+  qpx-ctl unit 0 run -n 1024 build/qpx/demos/bell.qab   a batch
+  qpx-ctl system run -n 1024 build/qpx/demos/ghz.qab  7 qubits, 3 boards
+  qpx-ctl unit 0 run build/qpx/demos/sreg.qab   one unit on its own
+  qpx-ctl system run -n 1024 build/qpx/demos/memz08-frame-window.qab \\
+    --hist-qubits 'd*' --hist-rows 0 --hist-out run.shots
+                                                the data qubits, every
+                                                outcome, words kept
+  qpx-ctl hub hold; qpx-ctl unit 0 load p.qab; qpx-ctl unit 0 arm
+  qpx-ctl hub go
+  qpx-ctl unit 0 halt                           ends the simulation
+""" % {"lead": ARM_LEAD}
+
+
+def main():
+    common = argparse.ArgumentParser(add_help=False)
+    add_system_arg(common)
+    common.add_argument("-t", "--timeout", type=float, default=None,
+                        help="seconds to wait per attempt (default: 2; "
+                             "longer for run and wait_online)")
+
+    batch = argparse.ArgumentParser(add_help=False)
+    batch.add_argument("-n", "--shots", type=int, default=1,
+                       help="shots per arm (default: %(default)s); every "
+                            "targeted unit runs the same count")
+    batch.add_argument("-v", "--verbose", action="store_true",
+                       help="shorthand for --hist-rows 0")
+    batch.add_argument("--hist-qubits", metavar="GLOB,...",
+                       help="the qubits the histogram has columns for "
+                            "(default: all it can name); the rest are summed "
+                            "over, so 'd*' is the distribution over the data "
+                            "qubits with the ancillas marginalised out")
+    batch.add_argument("--hist-rows", type=int, default=HIST_ROWS,
+                       metavar="N",
+                       help="outcomes before the tail is collapsed "
+                            "(default: %(default)s, 0 for all); seventeen "
+                            "qubits put the rare ones in the tail")
+    batch.add_argument("--hist-out", metavar="FILE",
+                       help="write the run's words and its qubit map here, "
+                            "whatever the histogram shows; another filter is "
+                            "then a re-read and not another run")
+    batch.add_argument("--no-live", action="store_true",
+                       help="no live histogram while the run streams; "
+                            "progress is noted as shots arrive instead")
+
+    p = argparse.ArgumentParser(
+        description=__doc__, epilog=HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="target", required=True, metavar="target")
+
+    one = sub.add_parser("unit", parents=[common, batch],
+                         help="one unit, by its id")
+    one.add_argument("unit", type=int, help="its id in the system config")
+
+    every = sub.add_parser("system", parents=[common, batch],
+                           help="every unit in the system config, together")
+
+    for q in (one, every):
+        q.add_argument("op", choices=UNIT_OPS, help="operation")
+        q.add_argument("arg", nargs="*",
+                       help="run/load: the .qab container; "
+                            "arm: the lead in ticks")
+
+    t0 = sub.add_parser("hub", parents=[common],
+                        help="the T=0 hub: the line that starts the system")
+    t0.add_argument("op", choices=HUB_OPS, help="operation")
+    t0.set_defaults(shots=1)
+
+    sm = sub.add_parser("sim", parents=[common],
+                        help="the simulation, and the model behind it")
+    sm.add_argument("op", choices=("reseed", "inject"), help="operation")
+    sm.add_argument("arg", nargs="*",
+                    help="reseed: the seed, the system's by default; "
+                         "inject: 'add <tick>|@<round>[+<off>] <qubit> "
+                         "<X|Y|Z>', 'list' or 'remove [id|list]'")
+    sm.set_defaults(shots=1)
+
+    args = p.parse_args()
+    if args.shots < 1:
+        p.error("--shots must be at least 1")
+    if args.op in TAKES_QAB and len(args.arg) != 1:
+        p.error(f"{args.op}: one .qab file is required")
+    if args.op == "arm":
+        try:
+            args.lead = int(args.arg[0], 0) if args.arg else ARM_LEAD
+        except ValueError:
+            p.error(f"arm: {args.arg[0]} is not a tick count")
+        if not 0 <= args.lead <= 0xffffffff:
+            p.error(f"arm: lead {args.lead} is outside a 32-bit tick")
+
+    rc = command(args)
+    if rc:
+        say(f"{args.target} {args.op}: failed")
+    return rc
+
+
+def command(args):
+    timeout = args.timeout
+    if timeout is None:
+        timeout = TIMEOUTS.get(args.op, DEFAULT_TIMEOUT)
+
+    # wait_online keeps connecting for as long as its timeout.
+    patience = 0.0
+    if args.op == "wait_online":
+        patience = timeout
+
+    qab = None
+    if args.op in TAKES_QAB:
+        qab = Qab(args.arg[0])
+
+    if args.target == "system":
+        units = ALL_UNITS
+    elif args.target in ("hub", "sim"):
+        units = None
+    else:
+        units = args.unit
+
+    needs_ctl = (args.target in ("hub", "sim")
+                 or args.op in ("load", "run"))
+    want_owner = args.op not in OBSERVER_OPS
+
+    sw = Stopwatch()
+    system = System.from_config(args.system, units=units,
+                                 control=needs_ctl,
+                                 timeout=timeout, patience=patience,
+                                 want_owner=want_owner)
+    if system.err:
+        return system.err
+
+    if args.target == "hub":
+        ret = hub_cmd(system, args.op)
+        if not ret:
+            return 1
+        print(f"hub: {'held' if args.op == 'hold' else 'released'}")
+        return 0
+
+    if args.target == "sim":
+        ret = sim_cmd(system.cfg, system.sim, args.op, args.arg,
+                      system.cfg.qsim_seed)
+        if not ret:
+            return 1
+        return 0
+
+    if args.op == "wait_online":
+        note(f"system: {len(system.units)} unit(s) online in {sw}")
+        return 0
+
+    if args.op == "run":
+        return cmd_run(system, qab, timeout, args)
+    if args.op == "load":
+        ret = system.load(qab)
+        if not ret:
+            return 1
+        return 0
+    rets = system.each(lambda u: simple_op(u, args))
+    return max(rets, default=0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

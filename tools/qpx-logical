@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Run a QEC program and fold its final data readout over a logical operator.
+
+The program ends on a transversal readout of the data qubits in the basis
+being judged.
+"""
+
+import argparse
+import sys
+
+from qpx.lib import (CodeConfig, add_system_arg, die, printed, read_system,
+                    say, tally)
+from qpx.qab import Qab
+from qpx.qcp import ALL_UNITS, RUN_TIMEOUT, System
+
+# Outcomes the data-qubit histogram shows before it collapses the tail.
+DATA_ROWS = 32
+
+
+def judge(hist, basis, support, quiet=False):
+    """Per-shot parity over the support, as {bit: shots}."""
+    at = {q: i for i, (q, _, _) in enumerate(hist.bits)}
+    missing = [q for q in support if q not in at]
+    if missing:
+        if not quiet:
+            say(f"the program never reads {' '.join(missing)}; logical "
+                f"{basis} cannot be judged from this run")
+        return None
+    counts = {0: 0, 1: 0}
+    for s in hist.shots:
+        bit = 0
+        for q in support:
+            bit ^= s.qubits[at[q]]
+        counts[bit] += 1
+    return counts
+
+
+def show(support, counts, width=40):
+    """Print both logical outcomes with a bar each."""
+    total = counts[0] + counts[1]
+    top = max(counts[0], counts[1], 1)
+    print(f"  logical = {' '.join(support)}")
+    for bit in (0, 1):
+        print(f"  {bit}  {tally(counts[bit], total, top, width)}")
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_system_arg(p)
+    p.add_argument("--code",
+                   help="the code description (code.toml); the one the "
+                        "system pins by default")
+    p.add_argument("-n", "--shots", type=int, default=1,
+                   help="shots to run, 1 by default")
+    p.add_argument("--basis", choices=("z", "x"), default="z",
+                   help="the logical operator to judge, z by default")
+    p.add_argument("--no-live", action="store_true",
+                   help="no live view while the run streams; progress is "
+                        "noted as shots arrive instead")
+    p.add_argument("f_qab", metavar="qab", help="the rounds program (.qab)")
+    args = p.parse_args()
+    if args.shots < 1:
+        p.error("--shots must be at least 1")
+
+    cfg = read_system(args.system)
+    code = cfg.code if args.code is None else CodeConfig(args.code)
+    if code is None:
+        die(f"{args.system}: no 'code'; pass --code")
+    support = code.logical[args.basis]
+    qab = Qab(args.f_qab)
+
+    system = System(cfg, units=ALL_UNITS, control=True, timeout=RUN_TIMEOUT)
+    if system.err:
+        return system.err
+
+    def frame(h):
+        text = "data qubits:\n" + printed(h.show, rows=DATA_ROWS)
+        counts = judge(h, args.basis, support, quiet=True)
+        if counts is not None:
+            text += "\n" + printed(show, support, counts)
+        return text
+
+    stats = system.run_live(qab, args.shots, RUN_TIMEOUT, frame,
+                            live=not args.no_live)
+    if stats is None:
+        return 1
+
+    faulted = [(u, st) for u, st in zip(system.units, stats)
+               if st.status == "faulted"]
+    if faulted:
+        for u, st in faulted:
+            say(f"{u.who}  faulted: {st.fault} at pc {st.pc}")
+        return 1
+
+    hist = system.histogram(qab)
+    if hist is None:
+        return 1
+    if not len(hist):
+        say("no shots committed")
+        return 1
+
+    counts = judge(hist, args.basis, support)
+    if counts is None:
+        return 1
+    print(f"  {len(hist)} of {args.shots} shot(s)")
+    print("data qubits:")
+    hist.show(rows=DATA_ROWS)
+    print()
+    show(support, counts)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

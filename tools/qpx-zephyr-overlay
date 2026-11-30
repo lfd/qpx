@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""The devicetree overlay a Zephyr build needs for this SoC.
+
+The LiteX generator's output, plus the accelerator's node and a ram0 that
+ends before the identity page.
+"""
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from qpx.lib import IDENTITY_PAGE, die, note, read_json
+
+# The LiteX generator, an entry point of the install in .venv.
+GEN = "litex_json2dts_zephyr"
+
+
+def generate(f_csr, f_gen):
+    """The generator's own output."""
+    with tempfile.TemporaryDirectory() as tmp:
+        f_out = Path(tmp) / "overlay"
+        try:
+            run = subprocess.run([f_gen, "--dts", str(f_out), str(f_csr)],
+                                 capture_output=True, text=True)
+        except OSError as err:
+            die(f"{f_gen}: {err.strerror}")
+        if run.returncode:
+            die(f"{f_gen}: {run.stderr.strip() or 'failed'}")
+        return f_out.read_text()
+
+
+def with_qpx(overlay, csr, f_dts):
+    """Append the accelerator's node with the SoC's addresses substituted."""
+    qpx = csr.get("memories", {}).get("qpx")
+    irq = csr.get("constants", {}).get("qpx_irq")
+    if qpx is None or irq is None:
+        die("csr.json: no qpx memory or qpx_irq; this SoC has no engine?")
+
+    try:
+        node = Path(f_dts).read_text()
+    except OSError as err:
+        die(f"{f_dts}: {err.strerror}")
+    for key, value in (("__QPX_BASE__", f'{qpx["base"]:#x}'),
+                       ("__QPX_SIZE__", f'{qpx["size"]:#x}'),
+                       ("__QPX_IRQ__", str(irq))):
+        if key not in node:
+            die(f"{f_dts}: no {key} to substitute")
+        node = node.replace(key, value)
+    return overlay + node
+
+
+def without_identity_page(overlay, csr):
+    """Shorten ram0 by its last page, which holds the unit's identity blob."""
+    try:
+        ram = csr["memories"]["main_ram"]
+        reg = f'reg = <{ram["base"]:#x} {ram["size"] - IDENTITY_PAGE:#x}>;'
+    except (KeyError, TypeError):
+        die("csr.json: no main_ram with a base and a size")
+    overlay, n = re.subn(r"(&ram0 \{\n)\s*reg = <[^>]*>;", f"\\1    {reg}",
+                         overlay, count=1)
+    if not n:
+        die(f"{GEN}: no &ram0 reg in its overlay to shorten")
+    return overlay
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--csr", required=True, help="the SoC's csr.json")
+    p.add_argument("--qpx-dts", required=True,
+                   help="the accelerator's node, from qpx-gen dts")
+    p.add_argument("--generator", help=f"path to {GEN}; found on PATH if not")
+    p.add_argument("--cpu-hz", type=int,
+                   help="what to tell the kernel the clock is, which is what "
+                        "its timeouts are counted against; the SoC's own "
+                        "rate if unset")
+    p.add_argument("-o", "--out", required=True, help="the overlay to write")
+    args = p.parse_args()
+
+    f_gen = args.generator
+    if f_gen is None:
+        f_gen = shutil.which(GEN)
+        if f_gen is None:
+            die(f"{GEN} is not on PATH; pass --generator")
+
+    csr = read_json(args.csr)
+    overlay = with_qpx(generate(args.csr, f_gen), csr, args.qpx_dts)
+    overlay = without_identity_page(overlay, csr)
+    if args.cpu_hz:
+        # Zephyr derives its tick rate from the clock frequency.
+        overlay += f'&cpu0 {{\n    clock-frequency = <{args.cpu_hz}>;\n}};\n'
+    Path(args.out).write_text(overlay)
+
+    note(f"{args.out}" + (f", kernel clock {args.cpu_hz} Hz"
+                          if args.cpu_hz else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

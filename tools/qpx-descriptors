@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Write each unit's identity blob and the preload map that names it.
+
+The blob sits in the last page of main_ram. The map lists the kernel last,
+which is the entry LiteX boots.
+"""
+
+import argparse
+import json
+import socket
+import struct
+import sys
+from pathlib import Path
+
+from qpx.lib import (IDENTITY_PAGE, add_system_arg, die, read_json,
+                    read_system, say)
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_system_arg(p)
+    p.add_argument("--kernel", required=True, help="the kernel image")
+    p.add_argument("--kernel-load", required=True, help="where the kernel loads")
+    p.add_argument("--out-dir", required=True, help="where to write the outputs")
+    p.add_argument("--csr", required=True,
+                   help="the SoC's csr.json, which places the identity blob")
+    args = p.parse_args()
+
+    system = read_system(args.system)
+    if system.bridge is None:
+        die(f"{args.system}: no [sim.bridge] to take the prefix from")
+    f_out_dir = Path(args.out_dir)
+    f_out_dir.mkdir(parents=True, exist_ok=True)
+
+    f_kernel = Path(args.kernel).resolve()
+    if not f_kernel.exists():
+        die(f"{f_kernel}: no such file")
+    say(f"{len(system.units)} units, kernel {f_kernel} at {args.kernel_load}")
+
+    _, sep, prefix = system.bridge.address.partition("/")
+    if not sep or not prefix.isdigit() or int(prefix) > 32:
+        die(f"{args.system}: [sim.bridge] address wants ip/prefix, "
+            f"not {system.bridge.address!r}")
+    prefix = int(prefix)
+    try:
+        ram = read_json(args.csr)["memories"]["main_ram"]
+        at = ram["base"] + ram["size"] - IDENTITY_PAGE
+    except (KeyError, TypeError):
+        die(f"{args.csr}: no main_ram with a base and a size")
+    say(f"  one kernel for all units; the identity blob at {at:#x} "
+        f"is the whole difference")
+    for u in system.units:
+        try:
+            mac = bytes(int(b, 16) for b in u.mac.split(":"))
+        except (AttributeError, ValueError):
+            mac = b""
+        if len(mac) != 6:
+            die(f"{args.system}: unit {u.id}: {u.mac!r} is not a MAC")
+        try:
+            ip = socket.inet_aton(u.ip)
+        except (OSError, TypeError):
+            die(f"{args.system}: unit {u.id}: {u.ip!r} is not an IPv4 "
+                f"address")
+        f_blob = f_out_dir / f"identity_{u.id}.bin"
+        f_blob.write_bytes(struct.pack("<4sHH6s4s", b"QPXU", u.id, prefix,
+                                       mac, ip))
+        u.images(f_out_dir).write_text(json.dumps({
+            str(f_blob.resolve()): hex(at),
+            str(f_kernel): args.kernel_load,
+        }, indent=2) + "\n")
+        say(f"  unit {u.id}  {u.ip}/{prefix}  {u.mac}  "
+            f"-> {u.images(f_out_dir)}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

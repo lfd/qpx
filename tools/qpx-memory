@@ -1,0 +1,1118 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""A memory experiment for a surface code, as one .qgs.
+
+Generates one Z-basis program per unit from the bundle and checks it.
+"""
+
+import argparse
+import cmath
+import itertools
+import math
+import re
+from pathlib import Path
+
+from qpx.lib import add_system_arg, die, natural_key, read_system, say
+
+ORDER = {"Z": ("NW", "NE", "SW", "SE"),
+         "X": ("NW", "SW", "NE", "SE")}
+
+CHAN = re.compile(r"^u(\d+)\.ch\d+(?:/\d+)?$")
+
+CZ = "cz"
+
+# gs is the segment's top bit; g0..g30 are below it.
+GS = 31
+GLOBALS = 31
+
+# g0 is the ready flag in a unit's segment and the run flag in the decoder's.
+READY = 0
+RUN = 0
+
+# The fetch depth: the ticks a redirect costs before dispatch runs ahead.
+FETCH = 3
+
+# An insertion after a held opcode owes k + FETCH + 1 ticks for a burst of k.
+LEAD = 8
+
+HELD = {"br", "brz", "brnz", "set", "setz", "setnz", "clear", "clearz",
+        "clearnz", "mov", "movn", "xor", "xorn", "readback"}
+INSERT = {"pulse", "pulsenz", "rz", "rzz", "rznz", "probe", "measure"}
+
+
+def edge_key(a, b):
+    return tuple(sorted((a, b), key=natural_key))
+
+
+def widest(system, groups):
+    """The largest number of qubits one unit reads in a round."""
+    return max(len(groups.get(u.id, ([], None))[0]) for u in system.units)
+
+
+def basis_walk(gaps, d):
+    """Per gap: whether d turns into X, out of it, and its basis after."""
+    here, walk = "Z", []
+    for gap in gaps:
+        turn = d in gap
+        into = turn and here == "Z"
+        if turn:
+            here = "X" if into else "Z"
+        walk.append((into, turn and not into, here))
+    return walk
+
+
+def timeline(system, calib, sched):
+    """The tick each gap opens on, each layer opens on, and the readout."""
+    hz = system.tick_hz
+    xy = max(xy_ticks(system, calib))
+    cz = cz_ticks(system, calib)
+    buf = ticks(calib.flux_buffer, hz)
+    gap_at, layer_at, t = [], [], 0
+    for _ in sched:
+        gap_at.append(t)
+        t += xy
+        layer_at.append(t)
+        t += 2 * buf + cz
+    gap_at.append(t)
+    return gap_at, layer_at, t + xy
+
+
+def gap_gates(code, sched, gaps, echo, calib):
+    """Per gap, the gate each qubit fires there."""
+    walk = {d: basis_walk(gaps, d) for d in code.data}
+    plan = []
+    for k in range(len(sched) + 1):
+        this = {}
+        for a in code.measure:
+            name = gap_pulse(k == 0, k == len(sched), False, calib)
+            if name is not None:
+                this[a] = name
+        for d in code.data:
+            into, out, _ = walk[d][k]
+            name = gap_pulse(into, out, k in echo, calib)
+            if name is not None:
+                this[d] = name
+        plan.append(this)
+    return plan
+
+
+def edges_of(code):
+    """The coupling the grid implies, in coupling.toml's form."""
+    return {edge_key(a, q)
+            for a, nb in code.neighbours.items() for q in nb.values()}
+
+
+def check_coupling(code, coupling):
+    """The code and the coupling name the same qubit pairs."""
+    want = edges_of(code)
+    got = {edge_key(*e) for e in coupling.edges}
+    for a, b in sorted(want - got):
+        die(f"{code.f_code}: the grid couples {a} to {b}, "
+            f"{coupling.f_coupling} does not")
+    for a, b in sorted(got - want):
+        die(f"{coupling.f_coupling}: couples {a} to {b}, the grid does not")
+
+
+def check_algebra(code):
+    """The stabilizers and both logicals commute; the logicals anticommute."""
+    bit = {q: 1 << i for i, q in enumerate(code.data)}
+
+    def mask(qubits):
+        m = 0
+        for q in qubits:
+            m |= bit[q]
+        return m
+
+    def anti(x1, z1, x2, z2):
+        return ((x1 & z2).bit_count() + (z1 & x2).bit_count()) % 2
+
+    stab = []
+    for a in code.measure:
+        m = mask(code.neighbours[a].values())
+        x = m if code.basis[a] == "X" else 0
+        stab.append((a, x, m ^ x))
+
+    for (a, xa, za), (b, xb, zb) in itertools.combinations(stab, 2):
+        if anti(xa, za, xb, zb):
+            die(f"{code.f_code}: {a} and {b} do not commute")
+
+    lx = mask(code.logical["x"])
+    lz = mask(code.logical["z"])
+    for a, x, z in stab:
+        if anti(lx, 0, x, z):
+            die(f"{code.f_code}: logical x does not commute with {a}")
+        if anti(0, lz, x, z):
+            die(f"{code.f_code}: logical z does not commute with {a}")
+    if not anti(lx, 0, 0, lz):
+        die(f"{code.f_code}: the logical pair commutes with itself")
+
+
+def layers(code):
+    """The four CZ layers, each a map from measure qubit to its data qubit.
+
+    The X and Z orders are transposed, which turns a hook error across the
+    logical operator it would shorten.
+    """
+    return [{a: code.neighbours[a][d]
+             for a in code.measure
+             for d in [ORDER[code.basis[a]][step]]
+             if d in code.neighbours[a]}
+            for step in range(4)]
+
+
+def check_layers(code, sched):
+    """A layer drives a data qubit once; the layers cover every coupling."""
+    for n, layer in enumerate(sched):
+        seen = {}
+        for a in sorted(layer, key=natural_key):
+            d = layer[a]
+            if d in seen:
+                die(f"{code.f_code}: layer {n} drives {d} from {seen[d]} "
+                    f"and from {a}")
+            seen[d] = a
+    done = {(a, d) for layer in sched for a, d in layer.items()}
+    want = {(a, d) for a, nb in code.neighbours.items() for d in nb.values()}
+    for a, d in sorted(want - done):
+        die(f"{code.f_code}: no layer couples {a} to {d}")
+
+
+def axis(code, qubits):
+    """'row' if they share one, 'col' if they share a column, else None."""
+    if len({code.pos[q][0] for q in qubits}) == 1:
+        return "row"
+    if len({code.pos[q][1] for q in qubits}) == 1:
+        return "col"
+    return None
+
+
+def check_hooks(code, sched):
+    """The last two data qubits of a weight-4 stabilizer cross its logical.
+
+    Along it, the hook error of one measure fault shortens the distance by one.
+    """
+    for a in code.measure:
+        if len(code.neighbours[a]) != 4:
+            continue
+        hook = [sched[2][a], sched[3][a]]
+        along = axis(code, code.logical[code.basis[a].lower()])
+        if along is None:
+            say(f"logical {code.basis[a].lower()} is not a straight line; "
+                f"{a}'s hook goes unchecked")
+            continue
+        if axis(code, hook) is None:
+            die(f"{code.f_code}: {a} leaves {hook[0]} and {hook[1]}, which "
+                f"share neither row nor column")
+        if axis(code, hook) == along:
+            die(f"{code.f_code}: {a} leaves a hook along logical "
+                f"{code.basis[a].lower()}, not across it; the two orders "
+                f"have to be transposes of each other")
+
+
+def firing_units(system):
+    """Which unit fires which coupler."""
+    if system.layout is None:
+        die(f"{system.f_layout}: no layout, so no coupler has a channel")
+    out = {}
+    for key, chan in system.layout.get("coupling", {}).items():
+        m = CHAN.match(chan)
+        if m is None:
+            die(f"{system.f_layout}: coupling '{key}' is '{chan}', "
+                f"not a channel")
+        pair = sorted((q.strip() for q in key.split(",")), key=natural_key)
+        out[tuple(pair)] = int(m.group(1))
+    return out
+
+
+def basis_plan(code, sched):
+    """Where the data qubits change basis, as a set per gap.
+
+    A data qubit sits in the basis of the stabilizer it couples to; gap k
+    runs before layer k, the last one after them all, and a round ends in Z.
+    """
+    want = {d: [None] * len(sched) for d in code.data}
+    for k, layer in enumerate(sched):
+        for a, d in layer.items():
+            want[d][k] = code.basis[a]
+
+    gaps = [set() for _ in range(len(sched) + 1)]
+    for d in code.data:
+        here = "Z"
+        for k, need in enumerate(want[d]):
+            if need is not None and need != here:
+                gaps[k].add(d)
+                here = need
+        if here != "Z":
+            gaps[-1].add(d)
+    return gaps
+
+
+def check_basis(code, sched, gaps):
+    """Every layer finds its data qubits in its basis; the round ends in Z."""
+    here = {d: [basis for _, _, basis in basis_walk(gaps, d)]
+            for d in code.data}
+    for k, layer in enumerate(sched):
+        for a, d in sorted(layer.items()):
+            if here[d][k] != code.basis[a]:
+                die(f"{code.f_code}: layer {k} leaves {d} in the {here[d][k]} "
+                    f"basis, and {a} measures {code.basis[a]}")
+    for d in sorted(code.data, key=natural_key):
+        if here[d][-1] != "Z":
+            die(f"{code.f_code}: {d} ends the round in the {here[d][-1]} "
+                f"basis")
+
+
+def echo_gaps(sched):
+    """The middle gap refocuses, the last one puts the data qubits back."""
+    return (len(sched) // 2, len(sched))
+
+
+def check_echo(code, sched, echo):
+    """An even number of couplings follows each echo, and the echoes are even.
+
+    A pi pulse turns the sign of every coupling after it, and an odd number of
+    them on every data qubit is a logical operation.
+    """
+    for gap in echo:
+        for a in code.measure:
+            after = sum(1 for k in range(gap, len(sched)) if a in sched[k])
+            if after % 2:
+                die(f"{code.f_code}: an echo in gap {gap} leaves {a} with "
+                    f"{after} of its couplings after it, turning its sign")
+    if len(echo) % 2:
+        die(f"{code.f_code}: {len(echo)} echo pulses leave a logical "
+            f"operation on the data qubits every round")
+
+
+def pick_decoder(system, want):
+    """The segment of the decoder named as name@segment."""
+    name, _, text = want.partition("@")
+    if not text or not text.isdigit():
+        die(f"--decoder {want}: wanted name@segment, as in lookup@15")
+    segment = int(text)
+    have = decoder_of(system, segment)
+    if have.name != name:
+        die(f"--decoder {want}: {system.f_system} has a {have.name} there")
+    return segment
+
+
+def bitmap(system, code):
+    """Which global bit carries what.
+
+    A unit's segment holds one bit per qubit, down from g30, and the ready
+    flag; the decoder's holds valid, X and Z per data qubit, and the run flag.
+    """
+    placed = system.layout.get("qubits", {})
+    mine = {}
+    for q in code.measure + code.data:
+        mine.setdefault(placed[q]["unit"], []).append(q)
+
+    where = {}
+    for unit, qs in mine.items():
+        if len(qs) > GLOBALS - 1:
+            die(f"u{unit} holds {len(qs)} qubits and a segment has "
+                f"{GLOBALS - 1} bits between its ready flag and gs")
+        for k, q in enumerate(sorted(qs, key=natural_key)):
+            where[q] = (unit, GS - 1 - k)
+
+    fix = {}
+    for k, d in enumerate(code.data):
+        x, z = GS - 2 - 2 * k, GS - 3 - 2 * k
+        if z <= RUN:
+            die(f"{len(code.data)} data qubits need {2 * len(code.data) + 2} "
+                f"bits and a segment has {GLOBALS} below gs")
+        fix[d] = (x, z)
+    return where, GS - 1, fix, RUN, READY
+
+
+def report_bitmap(system, code, where, decoder, valid, fix):
+    placed = system.layout.get("qubits", {})
+    say("the mirror, one bit a qubit under gs:")
+    for unit in sorted(u.id for u in system.units):
+        held = [q for q in code.measure + code.data
+                if placed[q]["unit"] == unit]
+        bits = "  ".join(f"g{where[q][1]} {q}"
+                         for q in sorted(held, key=natural_key))
+        say(f"  u{unit}: {bits or 'nothing to publish'}")
+    pairs = "  ".join(f"g{x}/g{z} {d}" for d, (x, z) in fix.items())
+    say(f"  segment {decoder} is the decoder's: g{valid} valid, {pairs}")
+
+
+def final_readout(system, where, groups, free, frame, decoder, run, fix,
+                  ready, one):
+    """The data qubits read in Z and published after the loop.
+
+    In frame mode the readout is the closing round: every unit toggles ready,
+    polls run, and folds the X half of the frame into its results.
+    """
+    hz = system.tick_hz
+    d_ro = system.d_ro
+    grid = system.d_pub
+    out = []
+    for unit, (qs, chan) in sorted(groups.items()):
+        tof = ticks(tof_of(system, chan), hz)
+        comb = "|".join(qs)
+        # A local marked `result` belongs to its qubit for the whole program.
+        first = free[unit]
+        line = [(LEAD, f"probe {comb}"), (tof, f"measure {comb}")]
+        for i, q in enumerate(qs):
+            line.append((d_ro if i == 0 else 1,
+                         f"readback {q} l{first + i} result"))
+        for i, q in enumerate(qs):
+            line.append((1, f"mov g{where[q][1]} l{first + i}"))
+        if frame:
+            # After the bits, so the closing parities read whole.
+            line.append((1, f"xor g{ready} l{one}"))
+            line.append((1, f"sel {decoder}"))
+            line.append((0, f"qec_frame{unit}:"))
+            line.append((grid, f"brnz g{run} qec_frame{unit}"))
+            for i, q in enumerate(qs):
+                line.append((1, f"xor l{first + i} g{fix[q][0]}"))
+            line.append((1, f"sel {unit}"))
+        out += [(unit, d, op) for d, op in line]
+    # A unit without data qubits toggles and polls too, D_pub after its
+    # previous toggle, which the xor reads through the mirror.
+    if frame:
+        for u in system.units:
+            if u.id not in groups:
+                out.append((u.id, grid, f"xor g{ready} l{one}"))
+                out.append((u.id, 1, f"sel {decoder}"))
+                out.append((u.id, 0, f"qec_frame{u.id}:"))
+                out.append((u.id, grid, f"brnz g{run} qec_frame{u.id}"))
+                out.append((u.id, 1, f"sel {u.id}"))
+    return out
+
+
+def readout_groups(system, qubits):
+    """The qubits each unit reads with one probe, and their one channel."""
+    placed_all = system.layout.get("qubits", {})
+    seen = {}
+    for a in qubits:
+        placed = placed_all.get(a)
+        if placed is None:
+            die(f"{system.f_layout}: {a} sits on no unit")
+        if "ro_o" not in placed:
+            die(f"{system.f_layout}: {a} has no readout channel")
+        seen.setdefault(placed["unit"], []).append((a, placed["ro_o"]))
+
+    groups = {}
+    for unit, items in seen.items():
+        lines = {chan.split("/")[0] for _, chan in items}
+        if len(lines) != 1:
+            die(f"{system.f_layout}: u{unit} reads "
+                f"{', '.join(a for a, _ in items)} over "
+                f"{len(lines)} channels, and a probe is one comb")
+        groups[unit] = (sorted((a for a, _ in items), key=natural_key),
+                        lines.pop())
+    return groups
+
+
+def tof_of(system, chan):
+    """The time of flight between a probe and its signal at the ADC."""
+    wiring = system.layout.get("wiring")
+    if wiring is None:
+        die(f"{system.f_layout}: no [wiring], so no time of flight")
+    entry = wiring.get("channel", {}).get(chan, {})
+    if "tof" in entry:
+        return entry["tof"]
+    if "default_tof" not in wiring:
+        die(f"{system.f_layout}: [wiring] has no default_tof, and {chan} "
+            f"no tof")
+    return wiring["default_tof"]
+
+
+def ticks(seconds, tick_hz):
+    return math.ceil(round(seconds * tick_hz, 6))
+
+
+def xy_ticks(system, calib):
+    """The lengths of the xy pulses, in ticks."""
+    return {ticks(p["span"], system.tick_hz)
+            for p in calib.pulses.values() if "turn" in p}
+
+
+def cz_ticks(system, calib):
+    """The length of the coupler pulse, in ticks."""
+    g = calib.gates.get(CZ)
+    if g is None:
+        die(f"{calib.f_calib}: no gate '{CZ}' "
+            f"({', '.join(sorted(calib.gates))})")
+    return ticks(calib.pulses[g["pulse"]]["span"], system.tick_hz)
+
+
+def gate_angles(calib, name):
+    """A gate's axis, its carrier phase, and the angle its pulse turns."""
+    g = calib.gates[name]
+    return (math.radians(g["phase"]),
+            math.radians(calib.pulses[g["pulse"]]["turn"]))
+
+
+def report(system, calib):
+    code = system.code
+    say(f"{code.f_code}: {len(code.data)} data, {len(code.measure)} measure, "
+        f"{len(edges_of(code))} edges, and it is a code")
+    for a in code.measure:
+        nb = "  ".join(f"{d}={q}"
+                       for d, q in sorted(code.neighbours[a].items()))
+        say(f"  {a}  {code.basis[a]}  {nb}")
+
+    hz = system.tick_hz
+    xy = xy_ticks(system, calib)
+    say(f"at {hz / 1e6:g} MHz: xy {span(xy)}, "
+        f"cz {cz_ticks(system, calib)}, "
+        f"readout {ticks(calib.ro_duration, hz)}, "
+        f"depletion {ticks(calib.ro_depletion, hz)}, "
+        f"buffer {ticks(calib.flux_buffer, hz)} ticks")
+    if min(xy) < 2:
+        say(f"the grid is too coarse for this calibration: an xy gate is "
+            f"{min(xy)} tick, so every duration collapses")
+
+
+def report_layers(system, calib, sched, units):
+    hz = system.tick_hz
+    buf = ticks(calib.flux_buffer, hz)
+    cz = cz_ticks(system, calib)
+    total = 0
+    for n, layer in enumerate(sched):
+        edges = [edge_key(a, d) for a, d in layer.items()]
+        total += cz + 2 * buf
+        count = {}
+        for e in edges:
+            count[units[e]] = count.get(units[e], 0) + 1
+        where = "  ".join(f"u{u}:{k}" for u, k in sorted(count.items()))
+        say(f"  layer {n}: {len(edges)} CZ, {cz} + 2x{buf} ticks   {where}")
+    say(f"  four layers, entangling done: {total} ticks")
+    return total
+
+
+def report_basis(system, calib, code, gaps, echo):
+    xy = max(xy_ticks(system, calib))
+    total = 0
+    for k, qs in enumerate(gaps):
+        ends = k in (0, len(gaps) - 1)
+        if not qs and not ends and k not in echo:
+            continue
+        total += xy
+        who = " ".join(sorted(qs, key=natural_key)) or "nothing to turn"
+        extra = []
+        if ends:
+            extra.append(f"all {len(code.measure)} measure qubits")
+        if k in echo:
+            extra.append("the echo on every data qubit")
+        say(f"  gap {k}: {who}"
+            + "".join(f", and {e}" for e in extra))
+    say(f"  {total // xy} single-qubit layers: {total} ticks, the "
+        f"{len(echo)} echo pulses riding in gaps {', '.join(map(str, echo))}")
+    return total
+
+
+def report_readout(system, calib, groups):
+    hz = system.tick_hz
+    d_ro = system.d_ro
+    free = ticks(calib.ro_duration, hz) + ticks(calib.ro_depletion, hz)
+    block = 0
+    for unit in sorted(u.id for u in system.units):
+        if unit not in groups:
+            say(f"  u{unit}: nothing to read, waits it out")
+            continue
+        qs, chan = groups[unit]
+        tof = ticks(tof_of(system, chan), hz)
+        last = tof + d_ro + len(qs) - 1
+        block = max(block, last + 1, free)
+        bits = f"{len(qs)} bit" if len(qs) == 1 else f"{len(qs)} bits"
+        say(f"  u{unit}: probe {'|'.join(qs)} on {chan}, measure at {tof}, "
+            f"{bits} read by {last}")
+    say(f"  readout done: {block} ticks, the depletion holding it, "
+        f"not the discriminator")
+    return block
+
+
+def span(values):
+    lo, hi = min(values), max(values)
+    return str(lo) if lo == hi else f"{lo}-{hi}"
+
+
+def rx(theta):
+    c, s = math.cos(theta / 2), -1j * math.sin(theta / 2)
+    return (c, s, s, c)
+
+
+def ry(theta):
+    c, s = math.cos(theta / 2), math.sin(theta / 2)
+    return (c, -s, s, c)
+
+
+def rz(theta):
+    e = cmath.exp(-1j * theta / 2)
+    return (e, 0, 0, e.conjugate())
+
+
+def mul(a, b):
+    return (a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3],
+            a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3])
+
+
+def alike(a, b):
+    """Equal up to a global phase, which no measurement can tell apart."""
+    lead = next((x for x in a if abs(x) > 1e-9), None)
+    other = b[a.index(lead)]
+    if abs(other) < 1e-9:
+        return False
+    phase = other / lead
+    return all(abs(x * phase - y) < 1e-9 for x, y in zip(a, b))
+
+
+def gate_for(target, calib):
+    """The calibrated gate whose pulse is `target`, or None."""
+    for name, g in sorted(calib.gates.items()):
+        if "turn" not in calib.pulses[g["pulse"]]:
+            continue
+        phi, theta = gate_angles(calib, name)
+        if alike(mul(rz(phi), mul(rx(theta), rz(-phi))), target):
+            return name
+    return None
+
+
+def gap_pulse(into, out, echo, calib):
+    """The gate of one gap: into the X basis, out of it, the echo, or two.
+
+    Every turn is about Y, the echo included, so the turns of a round commute
+    and cancel.
+    """
+    target = (1, 0, 0, 1)
+    if into:
+        target = mul(ry(math.pi / 2), target)
+    if out:
+        target = mul(ry(-math.pi / 2), target)
+    if echo:
+        target = mul(ry(math.pi), target)
+    if target == (1, 0, 0, 1):
+        return None
+    found = gate_for(target, calib)
+    if found is None:
+        die(f"{calib.f_calib}: no gate turns a data qubit "
+            f"{'into' if into else 'out of' if out else 'through'} the basis"
+            f"{' and refocuses it' if echo and (into or out) else ''} "
+            f"({', '.join(sorted(calib.gates))})")
+    return found
+
+
+def check_gap_pulses(code, gaps, echo, calib):
+    """The gap pulses of a round come to the identity on every data qubit."""
+    one = (1, 0, 0, 1)
+    for d in code.data:
+        net = one
+        for k, (into, out, _) in enumerate(basis_walk(gaps, d)):
+            name = gap_pulse(into, out, k in echo, calib)
+            if name is None:
+                continue
+            phi, theta = gate_angles(calib, name)
+            net = mul(mul(rz(phi), mul(rx(theta), rz(-phi))), net)
+        if not alike(net, one):
+            die(f"{code.f_code}: a round leaves {d} turned; the gaps have to "
+                f"come back to where they started")
+
+
+def events(system, calib, code, sched, gaps, echo, units, groups):
+    """One round as (unit, tick, channel, line); the channel may be None."""
+    placed = system.layout["qubits"]
+    couplers = system.layout["coupling"]
+    gap_at, layer_at, read_at = timeline(system, calib, sched)
+    plan = gap_gates(code, sched, gaps, echo, calib)
+    d_ro = system.d_ro
+    out = []
+
+    for k, tick in enumerate(gap_at):
+        for q, name in sorted(plan[k].items(), key=lambda kv: natural_key(kv[0])):
+            p = placed[q]
+            out.append((p["unit"], tick, p["xy"], f"pulse {q}.xy {name}"))
+
+    for k, tick in enumerate(layer_at):
+        for a, d in sorted(sched[k].items()):
+            e = edge_key(a, d)
+            out.append((units[e], tick, couplers[f"{e[0]},{e[1]}"],
+                        f"pulse {a}.{d} cz"))
+
+    for unit, (qs, chan) in sorted(groups.items()):
+        tof = ticks(tof_of(system, chan), system.tick_hz)
+        comb = "|".join(qs)
+        out.append((unit, read_at, chan, f"probe {comb}"))
+        out.append((unit, read_at + tof, placed[qs[0]]["ro_i"].split("/")[0],
+                    f"measure {comb}"))
+        for i, q in enumerate(qs):
+            out.append((unit, read_at + tof + d_ro + i, None,
+                        f"readback {q} l{i + 1} result"))
+    return out
+
+
+def decoder_of(system, segment):
+    """The decoder the system declares on that segment."""
+    for d in system.decoders:
+        if d.segment == segment:
+            return d
+    die(f"{system.f_system}: no decoder on segment {segment}")
+
+
+def frame_locals(wide, rounds):
+    """The frame-mode locals, above the readbacks l1..l`wide`."""
+    m = rounds.bit_length()
+    one = wide + 1
+    c = [one + 1 + i for i in range(m)]
+    return {"one": one, "c": c, "b": c[-1] + 1, "t": c[-1] + 2,
+            "any": c[-1] + 3, "free": c[-1] + 4}
+
+
+def countdown(loc):
+    """Take one off the round counter and leave its OR in `any`.
+
+    A branchless borrow chain, so a round lasts the same at every count.
+    """
+    c, b, t = loc["c"], loc["b"], loc["t"]
+    out = [(1, f"movn l{b} l{c[0]}"), (1, f"xor l{c[0]} l{loc['one']}")]
+    for i in range(1, len(c)):
+        out.append((1, f"movn l{t} l{c[i]}"))
+        out.append((1, f"xor l{c[i]} l{b}"))
+        if i < len(c) - 1:
+            out.append((1, f"clearz l{t} l{b}"))
+    out.append((1, f"mov l{loc['any']} l{c[0]}"))
+    for i in range(1, len(c)):
+        out.append((1, f"setnz l{c[i]} l{loc['any']}"))
+    return out
+
+
+def preset(loc, rounds, ready):
+    """The counter as a shot starts, and the toggled ready flag cleared."""
+    out = [(1, f"clear g{ready}"), (1, f"set l{loc['one']}")]
+    for i, bit in enumerate(loc["c"]):
+        out.append((1, f"{'set' if rounds >> i & 1 else 'clear'} l{bit}"))
+    return out
+
+
+def announce(system, groups, where, ready, rounds, free, last):
+    """Publish what was read, toggle ready, and loop without waiting.
+
+    Every unit counts the rounds with the same countdown, so a round lasts
+    the same number of ticks on each.
+    """
+    grid = system.d_pub
+    begin = max(last.values())
+    wide = widest(system, groups)
+    loc = frame_locals(wide, rounds)
+    built = []
+    out = []
+
+    for unit in sorted(u.id for u in system.units):
+        qs = groups.get(unit, ([], None))[0]
+        line = [(begin - last[unit] + 1, f"sel {unit}")]
+        for i, q in enumerate(qs):
+            line.append((1, f"mov g{where[q][1]} l{i + 1}"))
+        # After the bits, and D_pub is uniform, so it arrives after them.
+        line.append((wide - len(qs) + 1, f"xor g{ready} l{loc['one']}"))
+        line += countdown(loc)
+        free[unit] = loc["free"]
+        built.append((unit, line, last[unit] + sum(d for d, _ in line)))
+
+    # The period bounds the latency of a frame decoder.
+    period = max(s for _, _, s in built) + 1
+    period += -period % grid
+
+    for unit, line, spent in built:
+        pad = period - spent - 1
+        if pad:
+            line.append((pad, "nop"))
+        line.append((1, f"brnz l{loc['any']} qec_round{unit}"))
+        out += [(unit, d, op) for d, op in line]
+    return out
+
+
+def feedback(system, code, groups, where, decoder, valid, fix, run, ready,
+             free, last):
+    """Publish what was read, wait for the decoder, take the corrections.
+
+    A four-phase handshake on a unit's ready flag and the decoder's valid
+    bit. The polls take D_pub and every unit is padded to the widest, so all
+    units reach every join on one tick of the D_pub grid.
+    """
+    placed = system.layout["qubits"]
+    grid = system.d_pub
+    begin = max(last.values())
+    wide = widest(system, groups)
+    built = []
+    out = []
+
+    for unit in sorted(u.id for u in system.units):
+        qs = groups.get(unit, ([], None))[0]
+        mine = [d for d in code.data if placed[d]["unit"] == unit]
+        line = []
+
+        # Wait until the decoder has cleared the previous round's valid bit.
+        line.append((begin - last[unit] + 1, f"sel {decoder}"))
+        line.append((0, f"qec_wait{unit}:"))
+        line.append((grid, f"brnz g{valid} qec_wait{unit}"))
+        line.append((1, f"sel {unit}"))
+
+        for i, q in enumerate(qs):
+            line.append((1, f"mov g{where[q][1]} l{i + 1}"))
+        line.append((wide - len(qs) + 1, f"set g{ready}"))
+        line.append((1, f"sel {decoder}"))
+        line.append((0, f"qec_spin{unit}:"))
+        line.append((grid, f"brz g{valid} qec_spin{unit}"))
+
+        loc, held = len(qs) + 1, {}
+        for d in mine:
+            x, z = fix[d]
+            line.append((1, f"mov l{loc} g{x}"))
+            line.append((1, f"mov l{loc + 1} g{z}"))
+            held[d] = loc
+            loc += 2
+        again = loc
+        line.append((1, f"mov l{again} g{run}"))
+        line.append((1, f"sel {unit}"))
+        # Down before the corrections, so the decoder clears meanwhile.
+        line.append((1, f"clear g{ready}"))
+
+        for i, d in enumerate(mine):
+            line.append((LEAD if i == 0 else 1,
+                         f"pulsenz l{held[d]} {d}.xy x180"))
+        for d in mine:
+            # Z is virtual: the correction advances the qubit's phase frame.
+            line.append((1, f"rznz l{held[d] + 1} {d}.xy 180"))
+
+        spent = last[unit] + sum(d for d, _ in line)
+        free[unit] = again + 1
+        built.append((unit, line, spent, again))
+
+    # One length for the whole system, on the grid the spins poll.
+    period = max(s for _, _, s, _ in built) + 1
+    period += -period % grid
+
+    for unit, line, spent, again in built:
+        pad = period - spent - 1
+        if pad:
+            line.append((pad, "nop"))
+        line.append((1, f"brnz l{again} qec_round{unit}"))
+        out += [(unit, d, op) for d, op in line]
+    return out
+
+
+def check_lockstep(text):
+    """Every unit reaches every join of the emitted text on the same tick.
+
+    A spin resumes on a poll, so a unit one tick late leaves it D_pub late.
+    """
+    where = {}
+    for blk in text.split(".unit ")[1:]:
+        lines = blk.splitlines()
+        unit = lines[0].strip()
+        at, i, seen = 0, 1, {}
+        while i < len(lines):
+            line = lines[i].split("#")[0].strip()
+            i += 1
+            if not line:
+                continue
+            if line.endswith(":"):
+                seen.setdefault(re.sub(r"\d+$", "", line[:-1]), at)
+                continue
+            delta, _, rest = line.partition(" ")
+            at += int(delta)
+            op = rest.strip()
+            if op.endswith(f"qec_round{unit}"):
+                break
+        seen["end"] = at
+        where[unit] = seen
+
+    # Only the joins every unit has.
+    for join in sorted(set.intersection(*(set(w) for w in where.values()))):
+        off = {u: w[join] for u, w in where.items()}
+        if len(set(off.values())) > 1:
+            die(f"the units reach {join} on different ticks ("
+                + ", ".join(f"u{u}={t}" for u, t in sorted(off.items()))
+                + "); a spin resumes on a poll, so they would start the "
+                  "next round a whole grid period apart")
+
+
+def check_lead(text):
+    """The emitted text keeps the lead a drain owes.
+
+    A taken branch and a held opcode both leave no lookahead, and a burst of
+    k after either owes k + FETCH + 1 ticks.
+    """
+    label = re.compile(r"^([A-Za-z_]\w*):\s*(.*)$")
+    for blk in text.split(".unit ")[1:]:
+        unit = blk.splitlines()[0].strip()
+        raws, labels = [], {}
+        for src in blk.splitlines()[1:]:
+            line = src.split("#")[0].strip()
+            while True:
+                m = label.match(line)
+                if not m:
+                    break
+                labels[m.group(1)] = len(raws)
+                line = m.group(2).strip()
+            if len(line.split()) > 1:
+                raws.append(line.split())
+
+        # A fall-through drains only out of a held opcode, a taken edge always.
+        flows = {i: [] for i in range(len(raws))}
+        taken = {i: [] for i in range(len(raws))}
+        for i, r in enumerate(raws):
+            if r[1] != "br" and i + 1 < len(raws):
+                flows[i + 1].append(i)
+            if r[1] in ("br", "brz", "brnz") and r[-1] in labels:
+                taken[labels[r[-1]]].append(i)
+
+        for i, r in enumerate(raws):
+            if r[1] not in INSERT and r[1] not in HELD:
+                continue
+            burst = 1
+            while i + burst < len(raws) and raws[i + burst][0] == "0":
+                burst += 1
+            owed = burst + FETCH + 1
+            if taken[i] and int(r[0]) < owed:
+                die(f"u{unit}: '{' '.join(r[1:])}' runs {r[0]} tick(s) into "
+                    f"a {raws[taken[i][0]][1]}'s target, and a burst of "
+                    f"{burst} owes {owed}")
+            if r[1] not in INSERT:
+                continue
+
+            # Walk back until the ticks reach the lead or a held opcode shows.
+            seen, edge = set(), [(i, int(r[0]))]
+            while edge:
+                at, far = edge.pop()
+                if far >= owed or (at, far) in seen:
+                    continue
+                seen.add((at, far))
+                for p in flows[at] + taken[at]:
+                    if raws[p][1] in HELD:
+                        die(f"u{unit}: '{' '.join(r[1:])}' inserts {far} "
+                            f"tick(s) after {raws[p][1]}, and a burst of "
+                            f"{burst} owes {owed}")
+                    edge.append((p, far + int(raws[p][0])))
+
+
+def check_events(plan):
+    """One event per channel per tick; a second one underruns at the port."""
+    seen = {}
+    for unit, tick, chan, line in sorted(plan, key=lambda e: (e[0], e[1])):
+        if chan is None:
+            continue
+        if (chan, tick) in seen:
+            die(f"u{unit} tick {tick}: '{line}' and '{seen[(chan, tick)]}' "
+                f"both reach {chan}")
+        seen[(chan, tick)] = line
+
+
+def qgs(system, plan, tail, head):
+    """The program as .qgs text, one block a unit: head, round, tail."""
+    out = []
+    for unit in sorted(u.id for u in system.units):
+        out.append(f".unit {unit}")
+        for delta, line in head:
+            out.append(f"    {delta:<5}{line}")
+        out.append(f"qec_round{unit}:")
+        # The round is a branch target and owes the lead before its pulses.
+        out.append(f"    {LEAD:<5}nop")
+        prev = 0
+        for _, tick, _, line in sorted((e for e in plan if e[0] == unit),
+                                       key=lambda e: e[1]):
+            out.append(f"    {tick - prev:<5}{line}")
+            prev = tick
+        for _, delta, line in (e for e in tail if e[0] == unit):
+            out.append(line if line.endswith(":")
+                       else f"    {delta:<5}{line}")
+        out.append("")
+    return "\n".join(out)
+
+
+def splits(code, sched):
+    """The faults a round splits over two, as (data, now, next).
+
+    A data qubit flipped between its two layers of one basis shows on the
+    later stabilizer in that round and on the earlier one in the next.
+    """
+    at = {(a, d): k for k, layer in enumerate(sched) for a, d in layer.items()}
+    out = []
+    for d in code.data:
+        for basis in "ZX":
+            both = sorted((at[(a, d)], a) for a in code.measure
+                          if code.basis[a] == basis
+                          and d in code.neighbours[a].values())
+            if len(both) == 2:
+                out.append((d, both[1][1], both[0][1]))
+    return out
+
+
+def decoder_block(system, code, where, decoder, valid, fix, run, ready,
+                  mode, rounds, sched):
+    """The bit map as the program's .decoder block."""
+    def site(q):
+        unit, bit = where[q]
+        return f"u{unit}.g{bit}"
+
+    out = [
+        f"# Generated from {code.f_code} and {system.f_layout} by qpx-memory.",
+        "# A site is one bit of a published segment. The two numbers after a",
+        "# data qubit are where its X and Z correction are written, in the",
+        "# decoder's own segment. A split is a data qubit flipped inside a",
+        "# round: it shows on the first stabilizer in that round and on the",
+        "# second only in the next.",
+        f".decoder {decoder} {decoder_of(system, decoder).name}",
+        f"mode = {mode}",
+        f"rounds = {rounds}",
+        f"close = {1 if mode == 'frame' else 0}",
+        f"valid = {valid}",
+        f"run = {run}",
+        f"ready = {ready}",
+        "",
+        *[f"data {d} = {site(d)} {fix[d][0]} {fix[d][1]}" for d in code.data],
+        "",
+        *[f"stab {a} = {site(a)} {code.basis[a]} "
+          + " ".join(sorted(code.neighbours[a].values(), key=natural_key))
+          for a in code.measure],
+        "",
+        *[f"split {d} = {now} {nxt}" for d, now, nxt in splits(code, sched)],
+        "",
+    ]
+    return "\n".join(out)
+
+
+def mark(turn, echo):
+    return "H+E" if turn and echo else "E" if echo else "H" if turn else "."
+
+
+def picture(system, calib, code, sched, gaps, echo, readout):
+    """The round as a grid: a row per qubit, a column per gap and layer."""
+    gap_at, layer_at, read_at = timeline(system, calib, sched)
+
+    cols, at = [], []
+    for k in range(len(sched)):
+        cols += [f"g{k}", f"L{k}"]
+        at += [gap_at[k], layer_at[k]]
+    cols += [f"g{len(sched)}", "read"]
+    at += [gap_at[-1], read_at]
+
+    def row(label, cells):
+        say(f"{label:14}" + "".join(f"{c:>5}" for c in cells[:-1])
+            + f"   {cells[-1]}")
+
+    row("", cols)
+    row("tick", [str(n) for n in at])
+
+    placed = system.layout.get("qubits", {})
+    for unit in sorted(u.id for u in system.units):
+        here = sorted((q for q in code.measure + code.data
+                       if placed.get(q, {}).get("unit") == unit),
+                      key=lambda q: (q not in code.measure, natural_key(q)))
+        for q in here:
+            cells = []
+            for k, layer in enumerate(sched):
+                if q in code.measure:
+                    cells.append("Y" if k == 0 else ".")
+                    cells.append("cz" if q in layer else ".")
+                    continue
+                cells.append(mark(q in gaps[k], k in echo))
+                cells.append("cz" if q in layer.values() else ".")
+            if q in code.measure:
+                cells += ["Y", "probe"]
+            else:
+                cells += [mark(q in gaps[-1], len(sched) in echo), "idle"]
+            row(f"  u{unit} {q:<3} {code.basis.get(q, '')}", cells)
+    say("Y turns a measure qubit, H a data qubit, E is the echo; "
+        f"the read column runs {readout} ticks on to {at[-1] + readout}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_system_arg(p)
+    p.add_argument("-o", "--out", help="write the round as .qgs here")
+    p.add_argument("--mode", choices=("physical", "frame"), default="physical",
+                   help="take the correction every round, or carry it as a "
+                        "Pauli frame and fold it into the final readout")
+    p.add_argument("--rounds", type=int, default=8,
+                   help="how many rounds a shot runs")
+    p.add_argument("--decoder", metavar="NAME@SEGMENT", required=True,
+                   help="the decoder the round is built against, as the "
+                        "system declares it; the units fold its frame, so "
+                        "it is in the generated code")
+    args = p.parse_args()
+    if args.rounds < 1:
+        p.error(f"--rounds {args.rounds}: a shot runs at least one round")
+
+    system = read_system(args.system)
+    if system.code is None:
+        die(f"{system.f_system}: pins no code")
+    if system.coupling is None:
+        die(f"{system.f_system}: pins no coupling")
+    calib = system.calib
+    if calib is None:
+        die(f"{system.f_system}: pins no calib")
+    for key in ("ro_duration", "ro_depletion", "flux_buffer"):
+        if getattr(calib, key) is None:
+            die(f"{calib.f_calib}: a round needs {key.replace('_', ' ')}")
+
+    check_coupling(system.code, system.coupling)
+    check_algebra(system.code)
+
+    units = firing_units(system)
+    for a, d in sorted(edges_of(system.code) - set(units)):
+        die(f"{system.f_layout}: no channel couples {a} to {d}")
+    sched = layers(system.code)
+    check_layers(system.code, sched)
+    check_hooks(system.code, sched)
+
+    gaps = basis_plan(system.code, sched)
+    check_basis(system.code, sched, gaps)
+    echo = echo_gaps(sched)
+    check_echo(system.code, sched, echo)
+    check_gap_pulses(system.code, gaps, echo, calib)
+    groups = readout_groups(system, system.code.measure)
+    final = readout_groups(system, system.code.data)
+    decoder = pick_decoder(system, args.decoder)
+    if args.mode == "frame" and decoder_of(system, decoder).name == "lookup":
+        die("an accumulated syndrome conflates errors apart in time; "
+            "--mode frame wants window or unionfind")
+    where, valid, fix, run, ready = bitmap(system, system.code)
+
+    report(system, calib)
+    report_bitmap(system, system.code, where, decoder, valid, fix)
+    entangle = report_layers(system, calib, sched, units)
+    single = report_basis(system, calib, system.code, gaps, echo)
+    readout = report_readout(system, calib, groups)
+    total = entangle + single + readout
+    say(f"a round is {total} ticks, {total / system.tick_hz * 1e6:.2f} us")
+    picture(system, calib, system.code, sched, gaps, echo, readout)
+
+    plan = events(system, calib, system.code, sched, gaps, echo, units, groups)
+    check_events(plan)
+    free = {}
+    frame = args.mode == "frame"
+    # The tick the gate half ends on in each unit, the lead nop included.
+    last = {u.id: LEAD + max((e[1] for e in plan if e[0] == u.id), default=0)
+            for u in system.units}
+    if frame:
+        loc = frame_locals(widest(system, groups), args.rounds)
+        head = preset(loc, args.rounds, ready)
+        tail = announce(system, groups, where, ready, args.rounds, free, last)
+        one = loc["one"]
+    else:
+        head = []
+        tail = feedback(system, system.code, groups=groups, where=where,
+                        decoder=decoder, valid=valid, fix=fix, run=run,
+                        ready=ready, free=free, last=last)
+        one = None
+    tail += final_readout(system, where=where, groups=final, free=free,
+                          frame=frame, decoder=decoder, run=run, fix=fix,
+                          ready=ready, one=one)
+    text = (decoder_block(system, system.code, where=where, decoder=decoder,
+                          valid=valid, fix=fix, run=run, ready=ready,
+                          mode=args.mode, rounds=args.rounds, sched=sched)
+            + "\n" + qgs(system, plan, tail, head))
+    check_lead(text)
+    check_lockstep(text)
+    if args.out:
+        Path(args.out).write_text(text + "\n")
+        say(f"{args.out}: {len(plan) + len(tail)} instructions over "
+            f"{len(system.units)} units")
+
+
+if __name__ == "__main__":
+    main()

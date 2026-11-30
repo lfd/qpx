@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Derive a system's wiring from a coupling map.
+
+Places the qubits on the units and assigns every channel its role. The
+result is a layout.toml to review and amend.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+from qpx.lib import add_system_arg, die, natural_key, read_system, say
+
+
+def partition(qubits, edges, sizes):
+    """Breadth-first from the lowest qubit, cut into runs the units hold."""
+    adj = {q: [] for q in qubits}
+    for a, b in edges:
+        adj[a].append(b)
+        adj[b].append(a)
+    order, seen = [], set()
+    for start in qubits:
+        if start in seen:
+            continue
+        seen.add(start)
+        queue = [start]
+        while queue:
+            q = queue.pop(0)
+            order.append(q)
+            for n in sorted(adj[q], key=natural_key):
+                if n not in seen:
+                    seen.add(n)
+                    queue.append(n)
+    if len(order) > sum(sizes):
+        die(f"{len(order)} qubits do not fit on {len(sizes)} units of "
+            f"{'+'.join(str(n) for n in sizes)} drives")
+    groups, at = [], 0
+    for n in sizes:
+        groups.append(order[at:at + n])
+        at += n
+    return groups
+
+
+class SimTunableCoupler:
+    """Flux-tunable qubits with tunable couplers, on the sim components."""
+
+    name = "flux-tunable, tunable couplers"
+
+    # Component type -> the capability it provides.
+    PROVIDES = {
+        "sim_xy": "xy",
+        "sim_flux": "flux",
+        "sim_ro_out": "ro_drive",
+        "sim_ro_in": "ro_capture",
+    }
+
+    # Role -> the capability that serves it; z and coupler share the flux pool.
+    QUBIT = {"xy": "xy", "z": "flux",
+             "ro_o": "ro_drive", "ro_i": "ro_capture"}
+    EDGE = {"coupler": "flux"}
+
+
+class Tile:
+    """One variant of board, by what its channels provide."""
+
+    def __init__(self, model, slots):
+        pools = {}
+        for c, sl in enumerate(slots):
+            cap = model.PROVIDES.get(sl["type"])
+            if cap is not None:
+                pools.setdefault(cap, []).append((c, sl))
+        role = model.QUBIT
+        self.xy = [c for c, _ in pools.get(role["xy"], [])]
+        self.flux = [c for c, _ in pools.get(role["z"], [])]
+        self.ro_o = pools.get(role["ro_o"], [])
+        self.ro_i = pools.get(role["ro_i"], [])
+        self.qubits = len(self.xy)
+        self.couplers = len(self.flux) - self.qubits
+
+    def tone(self, slots, k):
+        for c, sl in slots:
+            if k < sl["tones"]:
+                return f"ch{c}/{k}"
+            k -= sl["tones"]
+        return None
+
+
+class Layout:
+    """The wiring of a coupling map on a system's boards, roles per unit."""
+
+    MODEL = SimTunableCoupler
+
+    def __init__(self, tiles, qubits, edges):
+        self.edges = edges
+        self.tiles = [Tile(self.MODEL, t) for t in tiles]
+        for u, t in enumerate(self.tiles):
+            if not t.xy:
+                die(f"unit {u} has no channel providing "
+                    f"{self.MODEL.QUBIT['xy']}, so it hosts no qubits")
+            if t.couplers < 0:
+                die(f"unit {u} holds {t.qubits} qubits and has "
+                    f"{len(t.flux)} flux lines, which cannot carry their z")
+
+        self.groups = partition(qubits, self.edges,
+                                [t.qubits for t in self.tiles])
+        self.unit_of = {q: u for u, g in enumerate(self.groups) for q in g}
+
+        self._check_readout()
+        self._assign()
+
+    def _check_readout(self):
+        role = self.MODEL.QUBIT
+        for u, (t, group) in enumerate(zip(self.tiles, self.groups)):
+            for name, slots in ((role["ro_o"], t.ro_o),
+                                (role["ro_i"], t.ro_i)):
+                tones = sum(sl.get("tones", 0) for _, sl in slots)
+                if tones < len(group):
+                    die(f"unit {u} holds {len(group)} qubits and needs as "
+                        f"many {name} tones, it has {tones}")
+
+    def _share_crossings(self):
+        """Search an owner for every boundary coupler among its two units."""
+        cap = [t.couplers for t in self.tiles]
+        used = [0] * len(self.groups)
+        for e in self.edges:
+            if self.unit_of[e[0]] == self.unit_of[e[1]]:
+                used[self.unit_of[e[0]]] += 1
+        for u, n in enumerate(used):
+            if n > cap[u]:
+                die(f"unit {u} holds {n} edges of its own and has "
+                    f"{cap[u]} coupler line(s)")
+        cross = [e for e in self.edges
+                 if self.unit_of[e[0]] != self.unit_of[e[1]]]
+        owner = {}
+
+        def place(i):
+            if i == len(cross):
+                return True
+            e = cross[i]
+            for u in sorted({self.unit_of[e[0]], self.unit_of[e[1]]}):
+                if used[u] >= cap[u]:
+                    continue
+                used[u] += 1
+                owner[e] = u
+                if place(i + 1):
+                    return True
+                used[u] -= 1
+                del owner[e]
+            return False
+
+        if not place(0):
+            die(f"cannot place {len(cross)} boundary couplers: the units "
+                f"carry {'+'.join(str(n) for n in cap)} coupler lines and "
+                f"no assignment fits")
+        return owner
+
+    def _edges_of(self, u):
+        internal = [e for e in self.edges
+                    if self.unit_of[e[0]] == u and self.unit_of[e[1]] == u]
+        crossing = [e for e in self.edges if self.owner.get(e) == u]
+        return internal, crossing
+
+    def _assign(self):
+        self.owner = self._share_crossings()
+        self.qubit = {}
+        self.drives = {}
+        for u, group in enumerate(self.groups):
+            t = self.tiles[u]
+            internal, crossing = self._edges_of(u)
+            couplers = internal + crossing
+
+            # The z lines take the top of the flux block, couplers fill from 0.
+            z_lines = t.flux[len(t.flux) - t.qubits:]
+            pool = t.flux[:len(t.flux) - t.qubits]
+            for e in couplers:
+                self.drives[e] = f"u{u}.ch{pool.pop(0)}"
+            for k, q in enumerate(group):
+                self.qubit[q] = {
+                    "unit": u,
+                    "xy": f"u{u}.ch{t.xy[k]}",
+                    "z": f"u{u}.ch{z_lines[k]}",
+                    "ro_o": f"u{u}.{t.tone(t.ro_o, k)}",
+                    "ro_i": f"u{u}.{t.tone(t.ro_i, k)}",
+                }
+
+    @property
+    def crossings(self):
+        return [e for e in self.edges
+                if self.unit_of[e[0]] != self.unit_of[e[1]]]
+
+    def __str__(self):
+        out = []
+        for u, group in enumerate(self.groups):
+            out.append(f"  unit {u}  {' '.join(group)}")
+            for q in group:
+                b = self.qubit[q]
+                out.append(f"    {q}  xy {b['xy']}  z {b['z']}  "
+                           f"ro {b['ro_o']} -> {b['ro_i']}")
+            for e, drive in sorted(self.drives.items()):
+                if not drive.startswith(f"u{u}."):
+                    continue
+                role = "crossing" if e in self.crossings else "coupler "
+                out.append(f"    {role} {e[0]},{e[1]}  {drive}")
+        return "\n".join(out)
+
+    def as_toml(self, units):
+        lines = ["# Generated by qpx-layout. Amend where reality differs.",
+                 "", f"units = {units}", "", "[qubits]"]
+        for q in sorted(self.qubit, key=natural_key):
+            b = self.qubit[q]
+            lines.append(f'{q} = {{ unit = {b["unit"]}, xy = "{b["xy"]}", '
+                         f'z = "{b["z"]}", ro_o = "{b["ro_o"]}", '
+                         f'ro_i = "{b["ro_i"]}" }}')
+        lines += ["", "[coupling]"]
+        for e, drive in sorted(self.drives.items()):
+            lines.append(f'"{e[0]},{e[1]}" = "{drive}"')
+        return "\n".join(lines) + "\n"
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_system_arg(p)
+    p.add_argument("--out", help="write the derived layout here "
+                                 "(default: stdout)")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="show the derivation unit by unit")
+    args = p.parse_args()
+
+    system = read_system(args.system)
+    if system.layout is not None:
+        say(f"{args.system} already pins {system.f_layout}; deriving a new "
+            f"layout, not linking it")
+
+    if system.coupling is None:
+        die(f"{args.system}: no 'coupling' to derive a layout from")
+    units = len(system.units)
+    lay = Layout([system.unit.variants[u.variant] for u in system.units],
+                 system.coupling.qubits, system.coupling.edges)
+    held = " ".join(f"u{u.id} {u.variant}" for u in system.units)
+    say(f"{len(lay.unit_of)} qubits over {units} units: {held}")
+    spare = sum(t.qubits for t in lay.tiles) - len(lay.unit_of)
+    if spare:
+        say(f"{spare} drive line(s) left over")
+
+    if args.verbose:
+        print(lay, file=sys.stderr)
+    say(f"{len(lay.crossings)} crossing edge(s): one unit owns the boundary "
+        f"coupler, and both must agree on the tick")
+
+    toml = lay.as_toml(units)
+    if args.out:
+        Path(args.out).write_text(toml)
+        say(f"wrote {args.out}")
+    else:
+        sys.stdout.write(toml)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

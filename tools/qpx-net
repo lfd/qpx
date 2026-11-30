@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""The host network of a simulated system: a tap per unit on one bridge.
+
+The system's [sim] section names both. Calls sudo itself.
+"""
+
+import argparse
+import getpass
+import subprocess
+import sys
+from pathlib import Path
+
+from qpx.lib import add_system_arg, die, read_system, say
+
+
+def exists(dev):
+    return Path("/sys/class/net", dev).exists()
+
+
+def bridged(dev):
+    return Path("/sys/class/net", dev, "master").exists()
+
+
+def ip(*a, check=True):
+    try:
+        ret = subprocess.run(["sudo", "ip", *a]).returncode
+    except OSError as err:
+        die(f"sudo: {err.strerror}")
+    if check and ret:
+        die(f"ip {' '.join(a)}: failed with {ret}")
+    return ret
+
+
+def status(system, taps, args):
+    missing = [t for t in taps if not bridged(t)]
+    if missing:
+        say(f"{', '.join(missing)} missing or not bridged - run "
+            f"'qpx-net --system {args.system} create' once "
+            f"(shortcut: make tap-create)")
+        return 1
+    say(f"{len(taps)} taps bridged on {system.bridge.name}: {', '.join(taps)}")
+    return 0
+
+
+def create(system, taps, _args):
+    br = system.bridge
+    if exists(br.name):
+        say(f"bridge {br.name} already up")
+    else:
+        ip("link", "add", br.name, "type", "bridge")
+        say(f"bridge {br.name} created")
+    for t, u in zip(taps, system.units):
+        if exists(t):
+            say(f"  {t} exists, re-enslaving  (unit {u.id}, {u.ip})")
+        else:
+            ip("tuntap", "add", "mode", "tap", "user", getpass.getuser(),
+               "name", t)
+            say(f"  {t} created  (unit {u.id}, {u.ip})")
+        ip("link", "set", t, "master", br.name)
+        ip("link", "set", t, "up")
+    ip("addr", "replace", br.address, "dev", br.name)
+    ip("link", "set", br.name, "up")
+    say(f"{br.name} up at {br.address}")
+    return 0
+
+
+def destroy(system, taps, _args):
+    for t in taps:
+        if exists(t):
+            ip("link", "del", t, check=False)
+            say(f"  {t} removed")
+    if exists(system.bridge.name):
+        ip("link", "del", system.bridge.name, check=False)
+        say(f"bridge {system.bridge.name} removed")
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_system_arg(p)
+    p.add_argument("action", choices=("create", "destroy", "status"))
+    args = p.parse_args()
+
+    system = read_system(args.system)
+    if system.bridge is None:
+        die(f"{args.system}: no [sim.bridge]; a system of real boards sits on "
+            f"a network this tool does not get to make")
+    taps = [u.tap for u in system.units]
+    if None in taps:
+        die(f"{args.system}: no [sim.units] to name the taps")
+    return {"status": status, "create": create,
+            "destroy": destroy}[args.action](system, taps, args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

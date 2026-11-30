@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -eu
+
+system=${1:-${QPX_SYSTEM:-}}
+[ -n "$system" ] || { echo "usage: qpx-tmux [system.toml]  (or set QPX_SYSTEM)" >&2; exit 2; }
+system=$(cd "$(dirname "$system")" && pwd)/$(basename "$system")
+
+here=$(dirname "$0")
+root=$(cd "$here/.." && pwd)
+conf=$("$here/qpx-conf" --system "$system" name units qsim_backend) \
+  || { echo "qpx-tmux: qpx-conf failed for $system" >&2; exit 1; }
+{ read -r name; read -r units; read -r backend; } <<<"$conf"
+
+session=qpx-$name
+tmux has-session -t "=$session" 2>/dev/null && exec tmux attach -t "=$session"
+
+# The build runs here in the dev shell; panes inherit the tmux server's environment.
+export QPX_SYSTEM="$system"
+
+# The model that answers the readouts, by absolute path for the pane.
+QPX_QSIM=${QPX_QSIM:-$root/build/qsim/qpx-qsim-libquantum}
+case $QPX_QSIM in /*) ;; *) QPX_QSIM=$root/$QPX_QSIM ;; esac
+make -C "$root" sim-build
+simcmd=$(make -C "$root" -s sim-cmd)
+
+console() {
+  echo "echo '--- unit $1 ---'; socat -,raw,echo=0 tcp:127.0.0.1:$((2000 + $1)),forever,interval=0.2"
+}
+
+sim=$(tmux new-session -d -P -F '#{pane_id}' -s "$session" -n sim -c "$root" \
+        bash -c "$simcmd")
+tmux set-option -t "$session" remain-on-exit on
+
+tmux set-option -t "$session" pane-border-lines heavy
+tmux set-option -t "$session" pane-border-status top
+tmux set-option -t "$session" pane-border-format \
+  '#[align=right]#[fg=colour235,bg=#{?pane_active,colour214,colour109},bold]  #{pane_title}  #[default]'
+tmux select-pane -t "$sim" -T vsim
+
+width=$(tmux display-message -p -t "$session" '#{window_width}')
+pane=$(tmux split-window -h -P -F '#{pane_id}' -t "$sim" -l $((width / 2 - 10)) \
+         bash -c "$(console 0)")
+tmux select-pane -t "$pane" -T U0
+for i in $(seq 1 $((units - 1))); do
+  pane=$(tmux split-window -v -P -F '#{pane_id}' -t "$pane" \
+           -l $((100 * (units - i) / (units - i + 1)))% bash -c "$(console $i)")
+  tmux select-pane -t "$pane" -T "U$i"
+done
+
+qsim=$(tmux split-window -v -P -F '#{pane_id}' -t "$sim" -l 66% \
+         bash -c "'$QPX_QSIM' -v --system '$system' -l '$backend'")
+tmux select-pane -t "$qsim" -T qsim
+shell=$(tmux split-window -v -P -F '#{pane_id}' -t "$qsim" -l 50%)
+tmux select-pane -t "$shell" -T shell
+
+tmux select-pane -t "$sim"
+tmux attach -t "$session"

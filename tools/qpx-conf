@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Facts about a system, for callers that are not Python."""
+
+import argparse
+import sys
+
+from qpx.lib import add_system_arg, die, read_system
+
+KEYS = {
+    "name": ("the system's name", lambda r: r.name),
+    "layout": ("path to the layout it pins", lambda r: r.f_layout),
+    "coupling": ("path to the coupling map it pins", lambda r: r.f_coupling),
+    "calib": ("path to the calibration it pins", lambda r: r.f_calib),
+    "units": ("how many units", lambda r: len(r.units)),
+    "variants": ("the variants of board it holds",
+                 lambda r: " ".join(sorted({u.variant for u in r.units}))),
+    "tick_hz": ("the QPX clock in Hz", lambda r: r.tick_hz),
+    "qcp_port": ("the port units answer QCP on", lambda r: r.qcp_port),
+    "control": ("the system's command channel", lambda r: _ep(r.control)),
+    "qsim_backend": ("where the quantum model listens",
+                     lambda r: r.qsim_backend),
+}
+
+
+def _ep(e):
+    return None if e is None else f"{e[0]}:{e[1]}"
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="keys:\n" + "\n".join(f"  {k:<13} {d}"
+                                     for k, (d, _) in KEYS.items()))
+    add_system_arg(p)
+    p.add_argument("key", nargs="+", choices=list(KEYS),
+                   metavar="key", help="one or more of the keys below")
+    args = p.parse_args()
+
+    system = read_system(args.system)
+    for key in args.key:
+        value = KEYS[key][1](system)
+        if value is None:
+            die(f"{args.system}: no '{key}'")
+        print(value)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
