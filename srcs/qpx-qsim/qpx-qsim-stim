@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""The quantum model behind qpxsim as a Stim tableau.
+
+A tableau holds Clifford states only: a rotation off a multiple of pi/2
+fails the run.
+"""
+
+import argparse
+import sys
+
+import stim
+
+from qpx.lib import read_system
+from qpx.qsim import (DEFAULT_SEED, Fatal, PauliRegister, add_common_args,
+                      add_noise_args, check_seed, noise_args_ok, pauli_noise,
+                      quarter_turns, serve)
+
+# A guard: the tableau is quadratic in the width.
+QUBITS_MAX = 4096
+
+NAME = f"stim-{stim.__version__}"
+
+# exp(-i k pi/4 sigma) for k = 0..3, up to the global phase.
+CLIFFORD = {"rx": (None, "sqrt_x", "x", "sqrt_x_dag"),
+            "rz": (None, "s", "z", "s_dag")}
+
+
+class Model(PauliRegister):
+    """The tableau carries the register and one scratch qubit."""
+
+    def __init__(self, qubits, edges=frozenset(), noise=None):
+        super().__init__(qubits, edges, noise)
+        self.sim = None
+        self.seed(DEFAULT_SEED)
+
+    def seed(self, n):
+        """Stim seeds at construction: a new simulator takes the tableau."""
+        check_seed(n)
+        sim = stim.TableauSimulator(seed=n)
+        if self.sim is not None:
+            sim.set_inverse_tableau(self.sim.current_inverse_tableau())
+        self.sim = sim
+
+    def reset(self):
+        self.sim.set_inverse_tableau(stim.Tableau(self.width + 1))
+        self.rewind()
+
+    def _idle(self, *qubits):
+        for q, px, py, pz in self.twirls(*qubits):
+            self.sim.do(stim.Circuit(
+                f"PAULI_CHANNEL_1({px}, {py}, {pz}) {q}"))
+
+    def rotate(self, op, q, angle):
+        q = self._q(q)
+        self._idle(q)
+        k = quarter_turns(angle)
+        if k is None:
+            raise Fatal(f"{op} by {angle!r} is no multiple of pi/2, "
+                        "and a tableau holds Clifford states only")
+        gate = CLIFFORD[op][k % 4]
+        if gate:
+            getattr(self.sim, gate)(q)
+        if self.noise.p1:
+            self.sim.depolarize1(q, p=self.noise.p1)
+
+    def cz(self, a, b):
+        qa, qb = self._pair(a, b)
+        self._idle(qa, qb)
+        self.sim.cz(qa, qb)
+        if self.noise.p_cz1:
+            self.sim.depolarize1(qa, qb, p=self.noise.p_cz1)
+        if self.noise.p2:
+            self.sim.depolarize2(qa, qb, p=self.noise.p2)
+
+    def measure(self, q):
+        """Projective; the misread is X_ERROR on a scratch copy of the bit."""
+        q = self._q(q)
+        self._idle(q)
+        bit = self.sim.measure(q)
+        if self.noise.readout:
+            s = self.width
+            self.sim.reset(s)
+            self.sim.x_error(s, p=self.noise.readout)
+            self.sim.cx(q, s)
+            bit = self.sim.measure(s)
+        return int(bit)
+
+
+def main():
+    p = argparse.ArgumentParser(
+        prog="qpx-qsim-stim", description=__doc__.splitlines()[0])
+    add_common_args(p)
+    add_noise_args(p)
+    args = p.parse_args()
+
+    if not noise_args_ok(args):
+        return 2
+
+    system = read_system(args.system)
+    noise = pauli_noise(args, system.t1t2)
+    return serve(NAME, args, system,
+                 lambda qubits: Model(qubits, system.edges, noise),
+                 noise, QUBITS_MAX)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

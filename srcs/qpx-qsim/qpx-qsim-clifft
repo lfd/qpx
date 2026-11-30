@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""The quantum model behind qpxsim on Clifft.
+
+The register is a circuit: the gates since it was last a basis state and
+the outcomes of the measurements among them.
+"""
+
+import argparse
+import math
+import sys
+
+import clifft
+import numpy as np
+
+from qpx.lib import read_system
+from qpx.qsim import (DEFAULT_SEED, Fatal, PauliRegister, add_common_args,
+                      add_noise_args, check_seed, noise_args_ok, pauli_noise,
+                      quarter_turns, serve)
+
+# A guard: Clifft's cost is in the non-Clifford part, not in the width.
+QUBITS_MAX = 4096
+
+NAME = f"clifft-{clifft.version()}"
+
+# Clifft's names for exp(-i k pi/4 sigma), k = 0..3, up to a global phase.
+CLIFFORD = {"rx": (None, "SQRT_X", "X", "SQRT_X_DAG"),
+            "rz": (None, "S", "Z", "S_DAG")}
+# These take half-turns.
+ROTATION = {"rx": "R_X", "rz": "R_Z"}
+
+PAULI1 = ("X", "Y", "Z")
+# DEPOLARIZE2's fifteen: every pair but II.
+PAULI2 = tuple((a, b) for a in "IXYZ" for b in "IXYZ" if a + b != "II")
+
+
+class Model(PauliRegister):
+    """ops is the circuit, record its outcomes, basis[q] q's bit or None."""
+
+    def __init__(self, qubits, edges=frozenset(), noise=None):
+        super().__init__(qubits, edges, noise)
+        self.seed(DEFAULT_SEED)
+        self.reset()
+
+    def seed(self, n):
+        check_seed(n)
+        self.rng = np.random.default_rng(n)
+
+    def reset(self):
+        self.basis = [0] * self.width
+        self.rewind()
+        self._settle()
+
+    def _idle(self, *qubits):
+        """The idle twirl, drawn here and landing as Pauli gates."""
+        for q, px, py, pz in self.twirls(*qubits):
+            r = self.rng.random()
+            if r < px:
+                self._pauli("X", q)
+            elif r < px + py:
+                self._pauli("Y", q)
+            elif r < px + py + pz:
+                self._pauli("Z", q)
+
+    def _settle(self):
+        """The circuit, cut to the basis state every qubit is in."""
+        self.ops = [f"X {q}" for q, b in enumerate(self.basis) if b]
+        self.record = []
+
+    def _pauli(self, p, q):
+        self.ops.append(f"{p} {q}")
+        if p != "Z" and self.basis[q] is not None:
+            self.basis[q] ^= 1
+
+    def _depolarize1(self, p, *qubits):
+        for q in qubits:
+            if self.rng.random() < p:
+                self._pauli(PAULI1[self.rng.integers(3)], q)
+
+    def _depolarize2(self, p, a, b):
+        if self.rng.random() < p:
+            pa, pb = PAULI2[self.rng.integers(15)]
+            if pa != "I":
+                self._pauli(pa, a)
+            if pb != "I":
+                self._pauli(pb, b)
+
+    def rotate(self, kind, q, angle):
+        q = self._q(q)
+        self._idle(q)
+        k = quarter_turns(angle)
+        if k is not None:
+            gate = CLIFFORD[kind][k % 4]
+            if gate:
+                self.ops.append(f"{gate} {q}")
+            if kind == "rx" and self.basis[q] is not None:
+                if k % 2:
+                    self.basis[q] = None
+                elif k % 4 == 2:
+                    self.basis[q] ^= 1
+        else:
+            self.ops.append(f"{ROTATION[kind]}({angle / math.pi!r}) {q}")
+            if kind == "rx":
+                self.basis[q] = None
+        if self.noise.p1:
+            self._depolarize1(self.noise.p1, q)
+
+    def cz(self, a, b):
+        qa, qb = self._pair(a, b)
+        self._idle(qa, qb)
+        self.ops.append(f"CZ {qa} {qb}")
+        if self.noise.p_cz1:
+            self._depolarize1(self.noise.p_cz1, qa, qb)
+        if self.noise.p2:
+            self._depolarize2(self.noise.p2, qa, qb)
+
+    def _p_one(self, q):
+        """P(q reads 1 | the record so far), from both continuations."""
+        head = "".join(map(str, self.record))
+        try:
+            prog = clifft.compile("\n".join(self.ops + [f"M {q}"]))
+            l0, l1 = clifft.record_probabilities(
+                prog, [head + "0", head + "1"], return_log=True)
+        except ValueError as e:
+            raise Fatal(f"clifft: {e}") from e
+        if l0 == l1 == -math.inf:
+            raise Fatal("clifft: the record so far is impossible")
+        return math.exp(l1 - np.logaddexp(l0, l1))
+
+    def measure(self, q):
+        """Projective; a misread flips the reported bit, not the qubit."""
+        q = self._q(q)
+        self._idle(q)
+        bit = self.basis[q]
+        if bit is None:
+            bit = int(self.rng.random() < self._p_one(q))
+        self.ops.append(f"M {q}")
+        self.record.append(bit)
+        self.basis[q] = bit
+        if all(b is not None for b in self.basis):
+            self._settle()
+        if self.noise.readout and self.rng.random() < self.noise.readout:
+            return 1 - bit
+        return bit
+
+
+def main():
+    p = argparse.ArgumentParser(
+        prog="qpx-qsim-clifft", description=__doc__.splitlines()[0])
+    add_common_args(p)
+    add_noise_args(p)
+    args = p.parse_args()
+
+    if not noise_args_ok(args):
+        return 2
+
+    system = read_system(args.system)
+    noise = pauli_noise(args, system.t1t2)
+    return serve(NAME, args, system,
+                 lambda qubits: Model(qubits, system.edges, noise),
+                 noise, QUBITS_MAX)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

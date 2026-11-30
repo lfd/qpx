@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""The quantum model behind qpxsim as a state vector.
+
+QuTiP supplies the operators, numpy holds the ket and applies them.
+"""
+
+import argparse
+import sys
+
+import numpy as np
+import qutip
+
+from qpx.lib import read_system
+from qpx.qsim import (DEFAULT_SEED, Register, add_common_args,
+                      probabilities, serve)
+
+# 2**24 amplitudes are 256 MiB.
+QUBITS_MAX = 24
+
+NAME = f"qutip-{qutip.__version__}"
+
+
+class Noise:
+    """Per-gate depolarizing and damping, and the readout flip."""
+
+    PAULI = [qutip.sigmax().full(), qutip.sigmay().full(), qutip.sigmaz().full()]
+
+    def __init__(self, depolarize=0.0, damping=0.0, readout=0.0):
+        self.depolarize = depolarize
+        self.damping = damping
+        self.readout = readout
+        # Damping out of the ladder operator: K1 lowers, K0 is the rest.
+        lower = qutip.destroy(2)
+        self.k_down = (np.sqrt(damping) * lower).full()
+        self.k_stay = (qutip.qeye(2)
+                       - (1 - np.sqrt(1 - damping)) * lower.dag() * lower).full()
+
+    def __bool__(self):
+        return bool(self.depolarize or self.damping or self.readout)
+
+    def __str__(self):
+        if not self:
+            return "none"
+        return ", ".join(f"{k} {v:g}" for k, v in
+                         (("depolarize", self.depolarize),
+                          ("damping", self.damping),
+                          ("readout", self.readout)) if v)
+
+
+class Model(Register):
+    """One register of n qubits and the six operations on it."""
+
+    GENERATOR = {"rx": qutip.sigmax(), "rz": qutip.sigmaz()}
+
+    def __init__(self, qubits, edges=frozenset(), noise=None):
+        super().__init__(qubits, edges)
+        self.gates = {}
+        self.noise = noise or Noise()
+        self.seed(DEFAULT_SEED)
+        self.reset()
+
+    def seed(self, n):
+        self.rng = np.random.default_rng(n)
+
+    def reset(self):
+        self.state = np.zeros((2,) * self.width, dtype=complex)
+        self.state[(0,) * self.width] = 1
+
+    def _gate(self, op, angle):
+        """exp(-i angle sigma / 2) from QuTiP, cached per angle."""
+        key = (op, angle)
+        g = self.gates.get(key)
+        if g is None:
+            g = (-1j * angle / 2 * self.GENERATOR[op]).expm().full()
+            self.gates[key] = g
+        return g
+
+    def _apply1(self, g, q):
+        """A 2x2 along one axis. The whole hot path is this line."""
+        self.state = np.moveaxis(
+            np.tensordot(g, self.state, axes=([1], [q])), 0, q)
+
+    def _renormalise(self):
+        norm = float(np.sqrt((self.state.conj() * self.state).sum().real))
+        self.state *= 1.0 / norm
+
+    def _suffer(self, *qubits):
+        """The noise a gate leaves behind, one qubit at a time."""
+        n = self.noise
+        if not n:
+            return
+        for q in qubits:
+            if n.depolarize and self.rng.random() < n.depolarize:
+                self._apply1(n.PAULI[self.rng.integers(3)], q)
+            if n.damping:
+                # The jump is drawn against its own weight.
+                axis = np.moveaxis(self.state, q, 0)
+                excited = float(np.vdot(axis[1], axis[1]).real)
+                self._apply1(n.k_down if self.rng.random() < n.damping * excited
+                             else n.k_stay, q)
+                self._renormalise()
+
+    def rotate(self, op, q, angle):
+        q = self._q(q)
+        self._apply1(self._gate(op, angle), q)
+        self._suffer(q)
+
+    def cz(self, a, b):
+        qa, qb = self._pair(a, b)
+        where = [slice(None)] * self.width
+        where[qa] = 1
+        where[qb] = 1
+        self.state[tuple(where)] *= -1
+        self._suffer(qa, qb)
+
+    def measure(self, q):
+        """Projective and bit-preserving."""
+        q = self._q(q)
+        axis = np.moveaxis(self.state, q, 0)
+        one = float(np.vdot(axis[1], axis[1]).real)
+        bit = 1 if self.rng.random() < one else 0
+        kept = one if bit else 1.0 - one
+        axis[1 - bit] = 0
+        self.state *= 1.0 / np.sqrt(kept)
+        # The classifier misreads; the qubit keeps what it collapsed to.
+        if self.noise.readout and self.rng.random() < self.noise.readout:
+            return 1 - bit
+        return bit
+
+
+def main():
+    p = argparse.ArgumentParser(
+        prog="qpx-qsim-qutip", description=__doc__.splitlines()[0])
+    add_common_args(p)
+    p.add_argument("--depolarize", type=float, default=0.0, metavar="P",
+                   help="after each gate, this chance of a uniformly "
+                        "random X, Y or Z on the qubits it touched")
+    p.add_argument("--damping", type=float, default=0.0, metavar="G",
+                   help="after each gate, amplitude damping of this "
+                        "strength; not a Pauli channel")
+    p.add_argument("--readout", type=float, default=0.0, metavar="P",
+                   help="this chance that a measurement is reported "
+                        "wrongly; the register keeps what it collapsed to")
+    args = p.parse_args()
+
+    if not probabilities(args, "depolarize", "damping", "readout"):
+        return 2
+    noise = Noise(args.depolarize, args.damping, args.readout)
+
+    system = read_system(args.system)
+    return serve(NAME, args, system,
+                 lambda qubits: Model(qubits, system.edges, noise),
+                 noise, QUBITS_MAX)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
