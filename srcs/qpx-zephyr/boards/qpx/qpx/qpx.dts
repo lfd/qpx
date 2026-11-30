@@ -1,0 +1,115 @@
+/* The unit's control plane, structurally. Everything the build decides -
+ * register addresses, interrupt numbers, the RAM, the ISA - comes from the
+ * overlay that qpx-zephyr-overlay generates out of the SoC's csr.json;
+ * nothing here states an address.
+ */
+
+/dts-v1/;
+
+/ {
+	compatible = "qpx,unit";
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	model = "QPX unit";
+
+	chosen {
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+		zephyr,sram = &ram0;
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu0: cpu@0 {
+			compatible = "litex,vexiiriscv-standard", "spinalhdl,vexiiriscv", "riscv";
+			reg = <0>;
+			device_type = "cpu";
+			status = "okay";
+
+			L0: interrupt-controller {
+				compatible = "riscv,cpu-intc";
+				#address-cells = <0>;
+				#interrupt-cells = <1>;
+				interrupt-controller;
+			};
+		};
+	};
+
+	soc {
+		compatible = "simple-bus";
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		interrupt-parent = <&intc0>;
+
+		ctrl0: soc_controller {
+			compatible = "litex,soc-controller";
+			status = "okay";
+		};
+
+		uart0: serial {
+			compatible = "litex,uart";
+			current-speed = <115200>;
+			status = "okay";
+		};
+
+		eth0: ethernet {
+			compatible = "litex,liteeth";
+			/* every board boots anonymous; the blob names it */
+			local-mac-address = [02 ff ff ff ff ff];
+			status = "okay";
+		};
+
+		mtimer: timer {
+			compatible = "riscv,machine-timer";
+			interrupts-extended = <&L0 7>;
+			status = "okay";
+		};
+
+		qpx0: accelerator {
+			compatible = "qpx,accelerator";
+			status = "okay";
+		};
+
+		/* a write ends the simulator; a real board has none */
+		finish0: finish {
+			compatible = "litex,sim-finish";
+			status = "okay";
+		};
+
+		/* Peripherals this SoC has not got. The generator disables
+		 * each by label, and a label it cannot find is a parse error
+		 * rather than a no-op, so the names have to exist. */
+		timer0: timer0 { status = "disabled"; };
+		mdio0:  mdio0  { status = "disabled"; };
+		spi0:   spi0   { status = "disabled"; };
+		spi1:   spi1   { status = "disabled"; };
+		sdhc0:  sdhc0  { status = "disabled"; };
+		i2c0:   i2c0   { status = "disabled"; };
+		i2s_rx: i2s_rx { status = "disabled"; };
+		i2s_tx: i2s_tx { status = "disabled"; };
+		wdt0:   wdt0   { status = "disabled"; };
+		clock0: clock0 { status = "disabled"; };
+		dna0:   dna0   { status = "disabled"; };
+		prbs0:  prbs0  { status = "disabled"; };
+
+		intc0: interrupt-controller {
+			compatible = "sifive,plic-1.0.0";
+			#address-cells = <0>;
+			#interrupt-cells = <2>;
+			interrupt-controller;
+			interrupts-extended = <&L0 11 &L0 9>;
+			riscv,ndev = <32>;
+			riscv,max-priority = <7>;
+			status = "okay";
+		};
+	};
+
+	ram0: memory {
+		compatible = "mmio-sram";
+		device_type = "memory";
+	};
+};

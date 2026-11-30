@@ -1,0 +1,2 @@
+config BOARD_QPX
+	select SOC_LITEX_VEXIIRISCV

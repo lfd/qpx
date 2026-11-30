@@ -1,0 +1,6 @@
+board:
+  name: qpx
+  full_name: QPX unit
+  vendor: qpx
+  socs:
+    - name: litex_vexiiriscv

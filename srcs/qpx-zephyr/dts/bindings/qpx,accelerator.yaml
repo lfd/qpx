@@ -1,0 +1,15 @@
+description: QPX accelerator, the unit's engine
+
+compatible: "qpx,accelerator"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+  interrupts:
+    required: true
+  qpx,prog-words:
+    type: int
+    required: true
+    description: program memory depth, in instructions

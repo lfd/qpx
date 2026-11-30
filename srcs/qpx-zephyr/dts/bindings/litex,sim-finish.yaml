@@ -1,0 +1,5 @@
+description: LiteX simulation finish, a write ends the simulator process
+
+compatible: "litex,sim-finish"
+
+include: base.yaml
