@@ -1,0 +1,12 @@
+# Loop while l1 is zero: a pulse per pass, then the exit pulse and the halt.
+# A fixture: no instruction writes l1, the loop exits only on an external write.
+
+.unit 0
+loop:
+    20 pulse 1 1
+    20 brz l1 loop
+    10 pulse 3 3
+    10 halt
+
+.meta
+UNIT_MASK = u0

@@ -1,0 +1,23 @@
+# Bell pair:  H a0;  CX a0->d0  ->  (|00> + |11>)/sqrt(2).
+# Both qubits and their coupler are on unit 0; no gate crosses a unit boundary.
+# H = Z(pi/2) X90 Z(pi/2); CX = H(d0) CZ H(d0).
+# Results: a0 -> l1, d0 -> l2; 00 and 11 at half each.
+
+.unit 0
+    0   rz    a0.xy rad PI/2   # H a0
+    1   pulse a0.xy x90
+    1   rz    a0.xy rad PI/2
+    20  rz    d0.xy rad PI/2   # CX a0->d0 = H(d0) CZ H(d0)
+    1   pulse d0.xy x90
+    1   rz    d0.xy rad PI/2
+    18  pulse a0.d0 cz         # the coupler, u0.ch3, after the x90
+    20  rz    d0.xy rad PI/2   # after the cz
+    1   pulse d0.xy x90
+    1   rz    d0.xy rad PI/2
+    20  probe a0|d0            # readout tone comb, both resonators
+    0   measure a0|d0          # arm the capture
+    309 readback a0 l1 result  # past d_ro; `result` names the answer bits
+    1   readback d0 l2 result
+
+.unittest
+STOP_PC = __halt

@@ -1,0 +1,19 @@
+# A pulse predicate is judged at fire time: both pulses share a schedule
+# point and read l1, so exactly one plays. Without an external write l1 is 0
+# and the pulsez plays on channel 0; with l1 raised between insertion and
+# fire the pulsenz plays on channel 1.
+
+.unit 0
+   30 nop
+   30 pulsez  l1 0 1
+    0 pulsenz l1 1 1
+done:
+   20 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 80

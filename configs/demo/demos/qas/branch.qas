@@ -1,0 +1,22 @@
+# Three predicated branches on different bits, distinguishable halt
+# targets. l1 is set, so the first two fall through and the third is taken;
+# the run stops at `right`. The deltas carry the lead-in after a branch.
+
+.unit 0
+    set l1
+    4  brnz l0 wrong    # l0 == 0: not taken
+    4  brz  l1 wrong    # l1 == 1: not taken
+    4  brnz l1 right    # taken
+    4  halt             # fall-through would stop here: wrong
+wrong:
+    4  halt
+right:
+    4  halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = right
+PULSES  = 0
+CYCLES  = 16

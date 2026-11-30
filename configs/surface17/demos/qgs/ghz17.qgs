@@ -1,0 +1,181 @@
+# GHZ over all 17 qubits: h d4, then a spanning tree of 16 cx over edges of
+# the coupling map, one cx per 60-tick slot; the units exchange no bit.
+# cx = h(t) cz h(t); h = Z(pi/2) X90 Z(pi/2).
+# The host joins the six result streams: all-zeros and all-ones at half each.
+
+.unit 0
+    20  rz    a0.xy rad PI/2  # cx d4,a0: h a0
+    1   pulse a0.xy x90
+    1   rz    a0.xy rad PI/2
+    18  pulse d4.a0 cz        # cx d4,a0: cz
+    20  rz    a0.xy rad PI/2  # cx d4,a0: h a0
+    1   pulse a0.xy x90
+    1   rz    a0.xy rad PI/2
+    198 rz    d0.xy rad PI/2  # cx a0,d0: h d0
+    1   pulse d0.xy x90
+    1   rz    d0.xy rad PI/2
+    18  pulse a0.d0 cz        # cx a0,d0: cz
+    20  rz    d0.xy rad PI/2  # cx a0,d0: h d0
+    1   pulse d0.xy x90
+    1   rz    d0.xy rad PI/2
+    18  rz    d1.xy rad PI/2  # cx a0,d1: h d1
+    1   pulse d1.xy x90
+    1   rz    d1.xy rad PI/2
+    18  pulse a0.d1 cz        # cx a0,d1: cz
+    20  rz    d1.xy rad PI/2  # cx a0,d1: h d1
+    1   pulse d1.xy x90
+    1   rz    d1.xy rad PI/2
+    38  pulse a0.d3 cz        # cx a0,d3: cz (crossing)
+    600 nop                   # idle to tick 1000
+    0   probe a0|d0|d1        # readout: one comb
+    0   measure a0|d0|d1      # arm the capture
+    309 readback a0 l1 result
+    1   readback d0 l2 result
+    1   readback d1 l3 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 1
+    0   rz    d4.xy rad PI/2  # h d4
+    1   pulse d4.xy x90
+    1   rz    d4.xy rad PI/2
+    98  pulse d4.a1 cz        # cx d4,a1: cz (crossing)
+    60  pulse d4.a2 cz        # cx d4,a2: cz (crossing)
+    220 rz    d3.xy rad PI/2  # cx a0,d3: h d3
+    1   pulse d3.xy x90
+    1   rz    d3.xy rad PI/2
+    38  rz    d3.xy rad PI/2  # cx a0,d3: h d3
+    1   pulse d3.xy x90
+    1   rz    d3.xy rad PI/2
+    318 rz    a6.xy rad PI/2  # cx d0,a6: h a6
+    1   pulse a6.xy x90
+    1   rz    a6.xy rad PI/2
+    18  pulse d0.a6 cz        # cx d0,a6: cz
+    20  rz    a6.xy rad PI/2  # cx d0,a6: h a6
+    1   pulse a6.xy x90
+    1   rz    a6.xy rad PI/2
+    218 probe a6|d3|d4        # readout: one comb
+    0   measure a6|d3|d4      # arm the capture
+    309 readback a6 l1 result
+    1   readback d3 l2 result
+    1   readback d4 l3 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 2
+    80  rz    a1.xy rad PI/2  # cx d4,a1: h a1
+    1   pulse a1.xy x90
+    1   rz    a1.xy rad PI/2
+    38  rz    a1.xy rad PI/2  # cx d4,a1: h a1
+    1   pulse a1.xy x90
+    1   rz    a1.xy rad PI/2
+    18  rz    a2.xy rad PI/2  # cx d4,a2: h a2
+    1   pulse a2.xy x90
+    1   rz    a2.xy rad PI/2
+    38  rz    a2.xy rad PI/2  # cx d4,a2: h a2
+    1   pulse a2.xy x90
+    1   rz    a2.xy rad PI/2
+    278 pulse a1.d2 cz        # cx a1,d2: cz (crossing)
+    60  pulse a1.d5 cz        # cx a1,d5: cz (crossing)
+    60  pulse a2.d6 cz        # cx a2,d6: cz (crossing)
+    60  pulse a2.d7 cz        # cx a2,d7: cz (crossing)
+    160 rz    a4.xy rad PI/2  # cx d1,a4: h a4
+    1   pulse a4.xy x90
+    1   rz    a4.xy rad PI/2
+    18  pulse d1.a4 cz        # cx d1,a4: cz
+    20  rz    a4.xy rad PI/2  # cx d1,a4: h a4
+    1   pulse a4.xy x90
+    1   rz    a4.xy rad PI/2
+    158 probe a1|a2|a4        # readout: one comb
+    0   measure a1|a2|a4      # arm the capture
+    309 readback a1 l1 result
+    1   readback a2 l2 result
+    1   readback a4 l3 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 3
+    200 rz    a3.xy rad PI/2  # cx d4,a3: h a3
+    1   pulse a3.xy x90
+    1   rz    a3.xy rad PI/2
+    18  pulse d4.a3 cz        # cx d4,a3: cz
+    20  rz    a3.xy rad PI/2  # cx d4,a3: h a3
+    1   pulse a3.xy x90
+    1   rz    a3.xy rad PI/2
+    198 rz    d2.xy rad PI/2  # cx a1,d2: h d2
+    1   pulse d2.xy x90
+    1   rz    d2.xy rad PI/2
+    38  rz    d2.xy rad PI/2  # cx a1,d2: h d2
+    1   pulse d2.xy x90
+    1   rz    d2.xy rad PI/2
+    18  rz    d5.xy rad PI/2  # cx a1,d5: h d5
+    1   pulse d5.xy x90
+    1   rz    d5.xy rad PI/2
+    38  rz    d5.xy rad PI/2  # cx a1,d5: h d5
+    1   pulse d5.xy x90
+    1   rz    d5.xy rad PI/2
+    158 pulse a3.d8 cz        # cx a3,d8: cz (crossing)
+    300 probe a3|d2|d5        # readout: one comb
+    0   measure a3|d2|d5      # arm the capture
+    309 readback a3 l1 result
+    1   readback d2 l2 result
+    1   readback d5 l3 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 4
+    560 nop                   # idle to tick 560
+    0   rz    d6.xy rad PI/2  # cx a2,d6: h d6
+    1   pulse d6.xy x90
+    1   rz    d6.xy rad PI/2
+    38  rz    d6.xy rad PI/2  # cx a2,d6: h d6
+    1   pulse d6.xy x90
+    1   rz    d6.xy rad PI/2
+    18  rz    d7.xy rad PI/2  # cx a2,d7: h d7
+    1   pulse d7.xy x90
+    1   rz    d7.xy rad PI/2
+    38  rz    d7.xy rad PI/2  # cx a2,d7: h d7
+    1   pulse d7.xy x90
+    1   rz    d7.xy rad PI/2
+    18  rz    d8.xy rad PI/2  # cx a3,d8: h d8
+    1   pulse d8.xy x90
+    1   rz    d8.xy rad PI/2
+    38  rz    d8.xy rad PI/2  # cx a3,d8: h d8
+    1   pulse d8.xy x90
+    1   rz    d8.xy rad PI/2
+    218 pulse d6.a5 cz        # cx d6,a5: cz (crossing)
+    60  probe d6|d7|d8        # readout: one comb
+    0   measure d6|d7|d8      # arm the capture
+    309 readback d6 l1 result
+    1   readback d7 l2 result
+    1   readback d8 l3 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 5
+    860 nop                   # idle to tick 860
+    0   rz    a7.xy rad PI/2  # cx d5,a7: h a7
+    1   pulse a7.xy x90
+    1   rz    a7.xy rad PI/2
+    18  pulse d5.a7 cz        # cx d5,a7: cz
+    20  rz    a7.xy rad PI/2  # cx d5,a7: h a7
+    1   pulse a7.xy x90
+    1   rz    a7.xy rad PI/2
+    18  rz    a5.xy rad PI/2  # cx d6,a5: h a5
+    1   pulse a5.xy x90
+    1   rz    a5.xy rad PI/2
+    38  rz    a5.xy rad PI/2  # cx d6,a5: h a5
+    1   pulse a5.xy x90
+    1   rz    a5.xy rad PI/2
+    38  probe a5|a7           # readout: one comb
+    0   measure a5|a7         # arm the capture
+    309 readback a5 l1 result
+    1   readback a7 l2 result
+
+.unittest
+STOP_PC = __halt

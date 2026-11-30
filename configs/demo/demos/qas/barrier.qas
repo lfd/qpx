@@ -1,0 +1,50 @@
+# The two-phase barrier: set gs, spin under `sel all` until every unit of
+# UNIT_MASK arrived, clear gs, spin under `sel any` until every unit departed.
+# Unit 1 arrives 60 ticks late; the spin period is 20 and D_pub = 100, so
+# both units leave on one tick: CYCLES = 290 on both.
+
+.unit 0
+    10 pulse 0 1          # the unit's work, here one pulse
+    2  set gs             # arrive: the write is the publish
+    2  sel all
+w1: 20 brz gs w1          # until all arrived
+    4  sel 0              # the clear writes the unit's own segment
+    2  clear gs           # depart
+    2  sel any
+w2: 20 brnz gs w2         # until all departed
+done:
+    8  halt
+
+.meta
+UNIT_MASK = u0 | u1
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 290
+
+.unit 1
+    70 pulse 0 1          # 60 late, same residue mod 20
+    2  set gs
+    2  sel all
+w1: 20 brz gs w1
+    4  sel 1
+    2  clear gs
+    2  sel any
+w2: 20 brnz gs w2
+done:
+    8  halt
+
+.meta
+UNIT_MASK = u0 | u1
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 290
+
+.unit 2
+    halt                  # idle unit, outside the mask
+
+.meta
+UNIT_MASK = u0 | u1

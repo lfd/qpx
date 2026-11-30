@@ -1,0 +1,16 @@
+# Reading a result before it is valid raises the notready fault. The
+# readback lands well inside d_ro; the arm pulse fires before the fault,
+# hence PULSES = 1.
+
+.unit 0
+0  pulse 7 1          # arm the discriminators
+8  readback 7 0 l4    # far too early
+10 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = 1
+FAULT   = notready
+PULSES  = 1

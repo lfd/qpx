@@ -1,0 +1,21 @@
+# A pulse predicate is local-only (the assembler refuses a global one), so
+# the global is staged: publish g0, spin until the committed view, copy it
+# into l2, predicate on l2. The spin length follows D_pub.
+
+.unit 0
+    0 set g0
+wait:
+    8 brz g0 wait        # until the local view holds the write, D_pub later
+    4 mov l2 g0          # stage the global into a local
+    8 pulsez  l2 0 1     # l2 == 1: suppressed
+    0 pulsenz l2 1 1     # l2 == 1: plays
+done:
+    8 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 124

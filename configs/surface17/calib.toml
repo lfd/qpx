@@ -1,0 +1,250 @@
+# The calibration: waveforms, pulses, gates, and the values of each qubit and
+# edge. The values are illustrative; `qpx-asm lower` resolves gates against it.
+# t1 and t2 (echo) are the medians of arXiv:2112.03708: 33 and 56 us on the
+# data qubits, 18.5 and 33 us on the measure qubits.
+
+[device]
+name = "surface17"
+
+# The readout tone and the depletion of the resonator, one value for all qubits.
+[readout]
+duration = 500e-9   # arXiv:2207.06431, arXiv:2606.06598
+depletion = 300e-9  # arXiv:2207.06431, arXiv:2606.06598
+
+# Dead time on each side of a flux pulse.
+[flux]
+buffer = 3e-9  # the figure IQM reports
+
+# A waveform is a shape with its whole duration and the width of its flanks.
+[waveforms]
+drag20 = { shape = "drag", duration = 20e-9, sigma = 4e-9 }
+czflat40 = { shape = "flat_top", duration = 40e-9, sigma = 2e-9 }
+
+# A pulse is a waveform calibrated to an angle; a qubit holds one amplitude per pulse.
+[pulses]
+pihalf = { waveform = "drag20", turn = 90 }
+pi = { waveform = "drag20", turn = 180 }
+cz = { waveform = "czflat40", cphase = 180 }
+
+# A gate is a pulse at a carrier phase; a flux pulse has none.
+[gates]
+x90 = { pulse = "pihalf", phase = 0 }
+y90 = { pulse = "pihalf", phase = 90 }
+y270 = { pulse = "pihalf", phase = 270 }
+x180 = { pulse = "pi", phase = 0 }
+y180 = { pulse = "pi", phase = 90 }
+cz = { pulse = "cz" }
+
+[d0]
+qubit_frequency = 5.0210e9
+resonator_frequency = 6.6120e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.36
+xy.pi = 0.72
+
+[d1]
+qubit_frequency = 5.0935e9
+resonator_frequency = 6.6572e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.37
+xy.pi = 0.74
+
+[d2]
+qubit_frequency = 5.1660e9
+resonator_frequency = 6.7024e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.38
+xy.pi = 0.76
+
+[d3]
+qubit_frequency = 5.2385e9
+resonator_frequency = 6.7476e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.39
+xy.pi = 0.78
+
+[d4]
+qubit_frequency = 5.3110e9
+resonator_frequency = 6.7928e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.40
+xy.pi = 0.80
+
+[d5]
+qubit_frequency = 5.3835e9
+resonator_frequency = 6.8380e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.36
+xy.pi = 0.72
+
+[d6]
+qubit_frequency = 5.4560e9
+resonator_frequency = 6.8832e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.37
+xy.pi = 0.74
+
+[d7]
+qubit_frequency = 5.5285e9
+resonator_frequency = 6.9284e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.38
+xy.pi = 0.76
+
+[d8]
+qubit_frequency = 5.6010e9
+resonator_frequency = 6.9736e9
+t1 = 33e-6
+t2 = 56e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.39
+xy.pi = 0.78
+
+[a0]
+qubit_frequency = 5.7120e9
+resonator_frequency = 7.0210e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.38
+xy.pi = 0.76
+
+[a1]
+qubit_frequency = 5.7723e9
+resonator_frequency = 7.0667e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.39
+xy.pi = 0.78
+
+[a2]
+qubit_frequency = 5.8326e9
+resonator_frequency = 7.1124e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.40
+xy.pi = 0.80
+
+[a3]
+qubit_frequency = 5.8929e9
+resonator_frequency = 7.1581e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.41
+xy.pi = 0.83
+
+[a4]
+qubit_frequency = 5.9532e9
+resonator_frequency = 7.2038e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.38
+xy.pi = 0.76
+
+[a5]
+qubit_frequency = 6.0135e9
+resonator_frequency = 7.2495e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.39
+xy.pi = 0.78
+
+[a6]
+qubit_frequency = 6.0738e9
+resonator_frequency = 7.2952e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.40
+xy.pi = 0.80
+
+[a7]
+qubit_frequency = 6.1341e9
+resonator_frequency = 7.3409e9
+t1 = 18.5e-6
+t2 = 33e-6
+
+ro.gain = 0.3
+
+xy.pihalf = 0.41
+xy.pi = 0.83
+
+# The cz amplitude of each edge of the coupling map.
+[coupling]
+"a0,d0".cz = 0.57
+"a0,d1".cz = 0.57
+"a0,d3".cz = 0.58
+"a0,d4".cz = 0.58
+"a1,d1".cz = 0.59
+"a1,d2".cz = 0.59
+"a1,d4".cz = 0.59
+"a1,d5".cz = 0.60
+"a2,d3".cz = 0.57
+"a2,d4".cz = 0.57
+"a2,d6".cz = 0.58
+"a2,d7".cz = 0.58
+"a3,d4".cz = 0.59
+"a3,d5".cz = 0.59
+"a3,d7".cz = 0.59
+"a3,d8".cz = 0.60
+"a4,d1".cz = 0.57
+"a4,d2".cz = 0.57
+"a5,d6".cz = 0.58
+"a5,d7".cz = 0.58
+"a6,d0".cz = 0.59
+"a6,d3".cz = 0.59
+"a7,d5".cz = 0.59
+"a7,d8".cz = 0.60

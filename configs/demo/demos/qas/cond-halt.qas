@@ -1,0 +1,16 @@
+# Conditional halt. haltnz stops only if l2 is set; while l2 is clear it falls
+# through, plays a pulse, and stops at the unconditional halt.
+
+.unit 0
+5 haltnz l2
+5 pulse 3 7
+done:
+5 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 15

@@ -1,0 +1,38 @@
+# gN names the selected unit's segment. Unit 0 sets g0 in its own segment,
+# spins until the local view holds it, then reads g0 under `sel 1` (0) and
+# under `sel 0` (1). The run stops at `done` with one pulse; a stop at
+# `wrong` means a read ignored the selector. Units 1 and 2 idle.
+
+.unit 0
+    set g0
+wait:
+    8  brz g0 wait      # until the local view holds the write
+    4  sel 1
+    4  brnz g0 wrong    # unit 1's g0 reads 0: not taken
+    4  sel 0
+    4  brz g0 wrong     # the unit's own g0 reads 1: not taken
+    4  pulse 0 9        # proof of the right path
+done:
+    4  halt             # the expected stop
+wrong:
+    4  halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 128
+
+.unit 1
+    halt                # idle unit, outside the mask
+
+.meta
+UNIT_MASK = u0
+
+.unit 2
+    halt                # idle unit, outside the mask
+
+.meta
+UNIT_MASK = u0

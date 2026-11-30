@@ -1,0 +1,20 @@
+# Each channel judges its own predicate. Four pulses share one schedule
+# point and read two bits at two polarities: l1 is set by the first
+# instruction, l2 is never written. Two pulses play, two are suppressed.
+
+.unit 0
+    0 set l1
+   10 pulsez  l2 0 1     # l2 == 0: plays
+    0 pulsenz l1 1 1     # l1 == 1: plays
+    0 pulsez  l1 2 1     # l1 == 1: suppressed
+    0 pulsenz l2 3 1     # l2 == 0: suppressed
+done:
+   10 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 2
+CYCLES  = 20

@@ -1,0 +1,26 @@
+# Bell pair:  H q0;  CX q0->q1  ->  (|00> + |11>)/sqrt(2).
+# H = Z(pi/2) X90 Z(pi/2), two frame updates around one pulse;
+# CX = H(q1) CZ H(q1) on the coupler.
+# Results: q0 -> l1, q1 -> l2; 00 and 11 at half each.
+
+.unit 0
+    0   rz    q0.xy rad PI/2   # H q0
+    1   pulse q0.xy x90
+    1   rz    q0.xy rad PI/2
+    20  rz    q1.xy rad PI/2   # CX q0->q1 = H(q1) CZ H(q1)
+    1   pulse q1.xy x90
+    1   rz    q1.xy rad PI/2
+    18  pulse q0.q1 cz         # the coupler, u0.ch2, after the x90
+    20  rz    q1.xy rad PI/2   # after the cz
+    1   pulse q1.xy x90
+    1   rz    q1.xy rad PI/2
+    20  probe q0|q1            # readout tone comb, both resonators
+    0   measure q0|q1          # arm the capture
+    104 readback q0 l1 result  # past d_ro; `result` names the answer bits
+    1   readback q1 l2 result
+
+# PULSES varies with the conditional reset; CYCLES is that of a single shot.
+
+.unittest
+STOP_PC = __halt
+CYCLES  = 336

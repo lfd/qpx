@@ -1,0 +1,14 @@
+# Reading a channel that holds no discriminators. Channel 0 is an XY drive:
+# ill-formed rather than late (the slot map fixes it at generation time),
+# so BADOPCODE, predicate or not.
+
+.unit 0
+0  readback 0 0 l4
+10 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = 0
+FAULT   = badopcode

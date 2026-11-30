@@ -1,0 +1,14 @@
+# Reading past the end of a feedline: channel 7 serves two tones, so
+# discriminator 2 does not exist. BADOPCODE, not NOTREADY; a tone that
+# cannot exist never becomes ready.
+
+.unit 0
+0  readback 7 2 l4
+10 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = 0
+FAULT   = badopcode

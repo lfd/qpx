@@ -1,0 +1,65 @@
+# One unit and no demos: the system for bringing a kernel up on the simulator.
+name = "single"
+
+# The port the host dials on each unit.
+#qcp_port = 4223
+
+# The control channel of the system.
+control = "127.0.0.1:4224"
+
+# The qubit coupling graph.
+coupling = "coupling.toml"
+# The mapping of qubits and channels to hardware resources.
+layout = "layout.toml"
+
+# The QPX clock in Hz; d_pub and d_ro are counted in its ticks.
+tick_hz = 500000000
+
+# Publish latency in ticks; programs are written against it.
+d_pub = 100
+
+# Readout latency in ticks, one value for the whole system.
+d_ro = 100
+
+# The engine every unit is built with.
+[unit]
+# The lookahead window in ticks.
+window = 16
+
+# Program memory depth in words.
+prog_words = 1024
+
+mmio_size = 65536
+
+# A unit variant: one slot per engine channel, `type` names its component.
+[unit.variant.2q2c.slots]
+0 = { type = "sim_xy",     note = "q drive" }
+1 = { type = "sim_xy",     note = "q drive" }
+2 = { type = "sim_flux",   note = "coupler/flux" }
+3 = { type = "sim_flux",   note = "coupler/flux" }
+4 = { type = "sim_flux",   note = "coupler/flux" }
+5 = { type = "sim_flux",   note = "coupler/flux" }
+6 = { type = "sim_ro_out", tones = 2, note = "feedline" }
+7 = { type = "sim_ro_in",  tones = 2, note = "capture" }
+
+# The node on each segment of the mirror; `unit` names the variant of a unit.
+# A unit's node is its id; qpx-descriptors writes `ip` and `mac` into its SDRAM.
+[nodes.0]
+unit = "2q2c"
+ip   = "10.42.0.0"
+mac  = "02:42:23:00:00:00"
+
+# The keys of a simulated system.
+[sim]
+# The address of the quantum backend; `qsim_backend` is a required key.
+qsim_backend = "unix:/tmp/qpx-qsim.sock"
+qsim_seed = 1
+
+# The host tap of each unit, keyed by its node.
+[sim.units]
+0 = { tap = "qpx0" }
+
+# The host bridge of the taps; its address is the controller's.
+[sim.bridge]
+name = "qpxbr"
+address = "10.42.254.254/16"

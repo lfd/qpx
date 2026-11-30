@@ -1,0 +1,17 @@
+# A readback whose predicate holds has its deadline: l1 is set, the
+# readback lands inside d_ro and raises the notready fault. The counterpart
+# of readback-5.
+
+.unit 0
+0  set l1               # commits at +1, read at the next schedule point
+8  pulse 7 1            # arm the discriminators
+8  readbacknz l1 7 0 l4 # taken, and far inside d_ro
+10 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = 2
+FAULT   = notready
+PULSES  = 1

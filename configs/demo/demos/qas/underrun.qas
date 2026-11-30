@@ -1,0 +1,11 @@
+# Underrun: armed with T0 barely ahead, the first pulse reaches dispatch
+# behind its target and raises the underrun fault. Armed with the usual
+# lead it is one pulse and a halt.
+
+.unit 0
+pulse 1 1
+done:
+halt
+
+.meta
+UNIT_MASK = u0

@@ -1,0 +1,63 @@
+# Grid rendezvous with p = 20: region A on unit 0 (period 200) and region B on
+# unit 1 (period 220) repeat until their herald l1 reads 0, then publish g0.
+# Both units spin on both flags under echoes and fire the join cz on one tick.
+# Unit 1's numeric flux pulses stand for cz on pairs the coupling map lacks.
+
+.unit 0
+aloop:
+    8   rz    q1.xy deg 90       # h q1, bundled with cx's first h on q0
+    0   rz    q0.xy deg 90
+    1   pulse q1.xy x90
+    0   pulse q0.xy x90
+    1   rz    q1.xy deg 90
+    0   rz    q0.xy deg 90
+    20  pulse q0.q1 cz       # their coupler, u0.ch2
+    40  rz    q0.xy deg 90       # cx's second h on q0
+    1   pulse q0.xy x90
+    1   rz    q0.xy deg 90
+    20  probe q1             # readout tone comb
+    0   measure q1           # arm the capture
+    104 readback q1 l1 result # past d_ro; natural period 200 = 10p
+    4   brnz l1 aloop
+    4   set g0               # A done: the write is the publish
+waita:
+    0   sel 0
+    8   pulse q1.xy echo     # the wait is DD, not idle
+    0   pulse q0.xy echo
+    12  brz g0 waita         # A's flag, in the unit's own segment
+waitb:
+    0   sel 1
+    8   pulse q1.xy echo
+    0   pulse q0.xy echo
+    12  brz g0 waitb         # B's flag
+    8   pulse q1.q2 cz       # the join: the boundary coupler, u0.ch3
+
+.unit 1
+bloop:
+    8   rz    q6.xy deg 90       # h q6, bundled with cx's first h on q2
+    0   rz    q2.xy deg 90
+    1   pulse q6.xy x90
+    0   pulse q2.xy x90
+    1   rz    q6.xy deg 90
+    0   rz    q2.xy deg 90
+    20  pulse 2 1            # cz, region B's local gate
+    40  rz    q2.xy deg 90       # cx's second h on q2
+    1   pulse q2.xy x90
+    1   rz    q2.xy deg 90
+    20  pulse q2.xy x180     # x q2
+    20  probe q6             # readout tone comb
+    0   measure q6           # arm the capture
+    104 readback q6 l1 result # past d_ro; natural period 220 = 11p
+    4   brnz l1 bloop
+    4   set g0               # B done
+waita:
+    0   sel 0
+    8   pulse q6.xy echo
+    0   pulse q2.xy echo
+    12  brz g0 waita
+waitb:
+    0   sel 1
+    8   pulse q6.xy echo
+    0   pulse q2.xy echo
+    12  brz g0 waitb
+    8   pulse 3 1            # join cz(q1,q2): the far side waits

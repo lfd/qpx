@@ -1,0 +1,26 @@
+# A result is a level, not an event: a read does not consume it. One tone is
+# read twice into two local bits and both predicated pulses play.
+# PULSES = 3 holds when the tone reads 1, as with qpx-qsim-fixed; any other
+# model answers what q0 holds.
+
+.unit 0
+0    pulse 7 1          # one arm, tone 0
+200  nop                # d_ro, with room to spare
+8    readback 7 0 l4
+8    readback 7 0 l5    # the same tone again
+8    pulsenz l4 0 5
+0    pulsenz l5 1 5
+done:
+10   halt
+
+.profile
+# ch  prof  type
+  6   0     ro_o  6.742e9  0.3  "q0 resonator"
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 3
+CYCLES  = 234

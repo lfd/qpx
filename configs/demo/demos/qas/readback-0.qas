@@ -1,0 +1,30 @@
+# Measure and feed forward: probe, arm both tones, read both back, play an X
+# on each qubit that read 1 and commit l4|l5 as the shot's result.
+# PULSES = 4 holds when both tones read 1, as with qpx-qsim-fixed; any other
+# model answers what q0 and q1 hold.
+
+.unit 0
+start:
+0    pulse 6 1          # ro_out: play the tone comb
+8    pulse 7 3          # ro_in:  arm both tones, 3 is the tone mask
+200  nop                # d_ro, with room to spare
+8    readback 7 0 l4    # tone 0 -> l4
+8    readback 7 1 l5    # tone 1 -> l5
+8    pulsenz l4 0 5     # X q0, since it read 1
+0    pulsenz l5 1 5     # X q1, same tick, other channel
+4    shot start         # commits l4|l5, the readback's answer
+done:
+10   halt
+
+.profile
+# ch  prof  type
+  6   0     ro_o  6.742e9  0.3  "q0 resonator"
+  6   1     ro_o  6.815e9  0.3  "q1 resonator"
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 4
+CYCLES  = 246

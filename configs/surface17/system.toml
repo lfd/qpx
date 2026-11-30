@@ -1,0 +1,120 @@
+# One system. [unit] and the highest node are fixed in the netlists, `name`,
+# `layout` and `tick_hz` in the simulator; all other keys are read at run time.
+name = "surface17"
+
+# The port the host dials on each unit.
+#qcp_port = 4223
+
+# The control channel of the system.
+control = "127.0.0.1:4324"
+
+# The qubit coupling graph.
+coupling = "coupling.toml"
+# The mapping of qubits and channels to hardware resources.
+layout = "layout.toml"
+
+# The calibration parameters for quantum operations.
+calib = "calib.toml"
+
+# The stabilizers and the logical operators of the code.
+code = "code.toml"
+
+# The QPX clock in Hz; d_pub and d_ro are counted in its ticks.
+tick_hz = 500000000
+
+# Publish latency in ticks; programs are written against it.
+d_pub = 80  # one link crossing, ~155 ns in arXiv:2603.16203
+
+# Readout latency in ticks, one value for the whole system.
+d_ro = 305  # 250 demodulation + 55 digital chain; arXiv:1709.01030, PRApplied 11, 054018
+
+# The engine every unit is built with.
+[unit]
+# The lookahead window in ticks.
+window = 16
+
+# Program memory depth in words.
+prog_words = 1024
+
+mmio_size = 65536
+
+# A unit variant: one slot per engine channel, `type` names its component.
+[unit.variant.3q5c.slots]
+0  = { type = "sim_xy",     note = "q drive" }
+1  = { type = "sim_xy",     note = "q drive" }
+2  = { type = "sim_xy",     note = "q drive" }
+3  = { type = "sim_flux",   note = "coupler/flux" }
+4  = { type = "sim_flux",   note = "coupler/flux" }
+5  = { type = "sim_flux",   note = "coupler/flux" }
+6  = { type = "sim_flux",   note = "coupler/flux" }
+7  = { type = "sim_flux",   note = "coupler/flux" }
+8  = { type = "sim_flux",   note = "coupler/flux" }
+9  = { type = "sim_flux",   note = "coupler/flux" }
+10 = { type = "sim_flux",   note = "coupler/flux" }
+11 = { type = "sim_ro_out", tones = 3, note = "feedline" }
+12 = { type = "sim_ro_in",  tones = 3, note = "capture" }
+
+# The node on each segment of the mirror; `unit` names the variant of a unit.
+# A unit's node is its id; qpx-descriptors writes `ip` and `mac` into its SDRAM.
+[nodes.0]
+unit = "3q5c"
+ip   = "10.42.0.0"
+mac  = "02:42:23:01:00:00"
+
+[nodes.1]
+unit = "3q5c"
+ip   = "10.42.0.1"
+mac  = "02:42:23:01:00:01"
+
+[nodes.2]
+unit = "3q5c"
+ip   = "10.42.0.2"
+mac  = "02:42:23:01:00:02"
+
+[nodes.3]
+unit = "3q5c"
+ip   = "10.42.0.3"
+mac  = "02:42:23:01:00:03"
+
+[nodes.4]
+unit = "3q5c"
+ip   = "10.42.0.4"
+mac  = "02:42:23:01:00:04"
+
+[nodes.5]
+unit = "3q5c"
+ip   = "10.42.0.5"
+mac  = "02:42:23:01:00:05"
+
+# The decoders; `latency` is the answer latency in ticks.
+[nodes.13]
+decoder = "unionfind"
+latency = 28  # 56 ns, arXiv:2603.16203
+
+[nodes.14]
+decoder = "window"
+latency = 28
+
+[nodes.15]
+decoder = "lookup"
+latency = 28
+
+# The keys of a simulated system.
+[sim]
+# The address of the quantum backend, the same path as in the other bundles.
+qsim_backend = "unix:/tmp/qpx-qsim.sock"
+qsim_seed = 1
+
+# The host tap of each unit, keyed by its node.
+[sim.units]
+0 = { tap = "qpx0" }
+1 = { tap = "qpx1" }
+2 = { tap = "qpx2" }
+3 = { tap = "qpx3" }
+4 = { tap = "qpx4" }
+5 = { tap = "qpx5" }
+
+# The host bridge of the taps; its address is the controller's.
+[sim.bridge]
+name = "qpxbr"
+address = "10.42.254.254/16"

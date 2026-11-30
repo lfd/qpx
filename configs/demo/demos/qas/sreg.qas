@@ -1,0 +1,23 @@
+# The state register: a local set, a predicated set in the unit's own
+# segment (the write is the publish), a spin until the local view holds it
+# and two pulses on one tick. The shot commits l3 alone, 0x8.
+
+.unit 0
+start:
+    0 set l3
+    4  setnz l3 g0     # l3 is set; publish, readable D_pub later
+wait:
+    4  brz g0 wait     # until the local view holds the write
+    3  pulse 0 5       # fire on channel 0 (>=3: two-pulse burst after the branch)
+    0  pulse 1 5       # fire on channel 1, same tick
+    1  shot start      # commits the locals: l3 alone, 0x8
+done:
+    1  halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 2
+CYCLES  = 109

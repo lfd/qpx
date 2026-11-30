@@ -1,0 +1,80 @@
+# The generated shot loop written out by hand: barrier A at the top of every
+# shot, the body, `shot`, and barrier B once on the fall-through.
+# Unit 1's body is 60 ticks longer; barrier A absorbs the skew every shot.
+# Results: unit 0 l0 (0x1), unit 1 l1 (0x2). CYCLES depends on the shot count.
+
+.unit 0
+__start:
+    4  sel 0
+    1  set gs             # barrier A, arrive
+    2  sel all
+a0: 20 brz gs a0          # until all arrived
+    4  sel 0
+    2  clear gs           # depart
+    2  sel any
+d0: 20 brnz gs d0         # until all departed
+    4  sel 0
+    20 nop                # the lead into the body
+__body:
+    10 pulse 0 1
+    2  set l0             # the shot's result bit
+__epilogue:
+    4  shot __start
+    4  sel 0
+    1  set gs             # barrier B, once a batch
+    2  sel all
+b0: 20 brz gs b0
+    4  sel 0
+    2  clear gs
+    2  sel any
+e0: 20 brnz gs e0
+    4  sel 0
+__halt:
+    8  halt
+
+.meta
+UNIT_MASK = u0 | u1
+
+.unittest
+STOP_PC = __halt
+
+.unit 1
+__start:
+    4  sel 1
+    1  set gs
+    2  sel all
+a1: 20 brz gs a1
+    4  sel 1
+    2  clear gs
+    2  sel any
+d1: 20 brnz gs d1
+    4  sel 1
+    20 nop
+__body:
+    10 pulse 0 1
+    62 set l1             # 60 longer than unit 0, so the skew stays on the grid
+__epilogue:
+    4  shot __start
+    4  sel 1
+    1  set gs
+    2  sel all
+b1: 20 brz gs b1
+    4  sel 1
+    2  clear gs
+    2  sel any
+e1: 20 brnz gs e1
+    4  sel 1
+__halt:
+    8  halt
+
+.meta
+UNIT_MASK = u0 | u1
+
+.unittest
+STOP_PC = __halt
+
+.unit 2
+    halt                  # idle unit, outside the mask
+
+.meta
+UNIT_MASK = u0 | u1

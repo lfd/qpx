@@ -1,0 +1,16 @@
+# Placement: a program for unit 1 alone, one pulse and a halt. The loader of
+# any other unit refuses it; a unit takes its identity from the descriptor
+# in its SDRAM.
+
+.unit 1
+    5  pulse 0 1
+done:
+    5  halt
+
+.meta
+UNIT_MASK = u1
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 10

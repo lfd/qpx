@@ -1,0 +1,19 @@
+# The pulse predicate is judged at fire time by the channel, not at
+# dispatch. l1 is never written, so it reads 0 throughout: the three
+# pulsenz must not play, the one pulsez must. PULSES states that: one.
+
+.unit 0
+    5 pulsenz l1 0 5     # l1 == 0, p=1: must not play
+    5 pulsenz l1 0 5
+    5 pulsenz l1 0 5
+    5 pulsez  l1 0 5     # l1 == 0, p=0: must play
+done:
+    5 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 25

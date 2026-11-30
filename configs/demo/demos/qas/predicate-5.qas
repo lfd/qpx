@@ -1,0 +1,17 @@
+# Nothing plays: three pulses dispatched, every one suppressed. The engine
+# must still reach `done` and account for the full schedule.
+
+.unit 0
+    5 pulsenz l1 0 1
+    5 pulsenz l1 1 1
+    5 pulsenz l1 2 1
+done:
+    5 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 0
+CYCLES  = 20

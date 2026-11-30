@@ -1,0 +1,96 @@
+# The calibration: waveforms, pulses, gates, and the values of each qubit and
+# edge. The values are illustrative; `qpx-asm lower` resolves gates against it.
+
+[device]
+name = "sim-example"
+
+# A waveform is a shape with its whole duration and the width of its flanks.
+[waveforms]
+drag20 = { shape = "drag", duration = 20e-9, sigma = 4e-9 }
+czflat40 = { shape = "flat_top", duration = 40e-9, sigma = 2e-9 }
+
+# A pulse is a waveform calibrated to an angle; a qubit holds one amplitude per pulse.
+[pulses]
+pihalf = { waveform = "drag20", turn = 90 }
+pi = { waveform = "drag20", turn = 180 }
+cz = { waveform = "czflat40", cphase = 180 }
+
+# A gate is a pulse at a carrier phase; a flux pulse has none.
+[gates]
+x90 = { pulse = "pihalf", phase = 0 }
+x180 = { pulse = "pi", phase = 0 }
+echo = { pulse = "pi", phase = 0 }
+cz = { pulse = "cz" }
+
+[q0]
+qubit_frequency = 5.123e9
+resonator_frequency = 6.742e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.42
+xy.pi = 0.84
+
+[q1]
+qubit_frequency = 5.087e9
+resonator_frequency = 6.815e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.37
+xy.pi = 0.74
+
+[q2]
+qubit_frequency = 5.241e9
+resonator_frequency = 6.688e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.39
+xy.pi = 0.78
+
+[q3]
+qubit_frequency = 4.998e9
+resonator_frequency = 6.903e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.45
+xy.pi = 0.90
+
+[q4]
+qubit_frequency = 5.312e9
+resonator_frequency = 6.771e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.41
+xy.pi = 0.82
+
+[q5]
+qubit_frequency = 5.056e9
+resonator_frequency = 6.849e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.36
+xy.pi = 0.72
+
+[q6]
+qubit_frequency = 5.131e9
+resonator_frequency = 6.902e9
+
+ro.gain = 0.3
+
+xy.pihalf = 0.37
+xy.pi = 0.74
+
+# The cz amplitude of each edge of the coupling map.
+[coupling]
+"q0,q1".cz = 0.60
+"q1,q2".cz = 0.58
+"q2,q3".cz = 0.61
+"q3,q4".cz = 0.63
+"q4,q5".cz = 0.59
+"q5,q6".cz = 0.62
+"q0,q6".cz = 0.60

@@ -1,0 +1,80 @@
+# GHZ over seven qubits on three units: h q0, then a chain of six cx around
+# the ring, cx k at tick 60k+20; three of them cross a unit boundary.
+# cx = h(t) cz h(t); h = Z(90) X90 Z(90). The units exchange no bit.
+# The host joins the result streams: 0000000 and 1111111 at half each.
+
+.unit 0
+    0   rz    q0.xy deg 90    # h q0
+    1   pulse q0.xy x90
+    1   rz    q0.xy deg 90
+    18  rz    q1.xy deg 90    # cx q0,q1: h q1
+    1   pulse q1.xy x90
+    1   rz    q1.xy deg 90
+    18  pulse q0.q1 cz        #           cz, u0.ch2
+    20  rz    q1.xy deg 90    #           h q1
+    1   pulse q1.xy x90
+    1   rz    q1.xy deg 90
+    38  pulse q1.q2 cz        # cx q1,q2: cz, u0.ch3 (q2 lives on unit 1)
+    240 nop                   # the wait is longer than a delta field holds
+    60  probe q0|q1
+    0   measure q0|q1
+    104 readback q0 l1 result
+    1   readback q1 l2 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 1
+    80  rz    q2.xy deg 90    # cx q1,q2: h q2
+    1   pulse q2.xy x90
+    1   rz    q2.xy deg 90
+    38  rz    q2.xy deg 90    #           h q2, past unit 0's coupler pulse
+    1   pulse q2.xy x90
+    1   rz    q2.xy deg 90
+    38  pulse q2.q3 cz        # cx q2,q3: cz, u1.ch2 (q3 lives on unit 2)
+    100 nop                   # unit 2 plays cx q3,q4 and cx q4,q5 alone
+    60  rz    q6.xy deg 90    # cx q5,q6: h q6
+    1   pulse q6.xy x90
+    1   rz    q6.xy deg 90
+    38  rz    q6.xy deg 90    #           h q6, past unit 2's coupler pulse
+    1   pulse q6.xy x90
+    1   rz    q6.xy deg 90
+    38  probe q2|q6
+    0   measure q2|q6
+    104 readback q2 l1 result
+    1   readback q6 l2 result
+
+.unittest
+STOP_PC = __halt
+
+.unit 2
+    100 nop                   # idle until the chain reaches q3
+    40  rz    q3.xy deg 90    # cx q2,q3: h q3
+    1   pulse q3.xy x90
+    1   rz    q3.xy deg 90
+    38  rz    q3.xy deg 90    #           h q3, past unit 1's coupler pulse
+    1   pulse q3.xy x90
+    1   rz    q3.xy deg 90
+    18  rz    q4.xy deg 90    # cx q3,q4: h q4
+    1   pulse q4.xy x90
+    1   rz    q4.xy deg 90
+    18  pulse q3.q4 cz        #           cz, u2.ch3, both ends on this unit
+    20  rz    q4.xy deg 90    #           h q4
+    1   pulse q4.xy x90
+    1   rz    q4.xy deg 90
+    18  rz    q5.xy deg 90    # cx q4,q5: h q5
+    1   pulse q5.xy x90
+    1   rz    q5.xy deg 90
+    18  pulse q4.q5 cz        #           cz, u2.ch4, both ends on this unit
+    20  rz    q5.xy deg 90    #           h q5
+    1   pulse q5.xy x90
+    1   rz    q5.xy deg 90
+    38  pulse q5.q6 cz        # cx q5,q6: cz, u2.ch5 (q6 lives on unit 1)
+    60  probe q3|q4|q5
+    0   measure q3|q4|q5
+    104 readback q3 l1 result
+    1   readback q4 l2 result
+    1   readback q5 l3 result
+
+.unittest
+STOP_PC = __halt

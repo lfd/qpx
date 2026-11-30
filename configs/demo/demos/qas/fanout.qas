@@ -1,0 +1,20 @@
+# Straight-line fan-out: the first two pulses land on the same tick on
+# different channels (the same channel would assert); the nop advances time
+# with no action; two more fire later.
+
+.unit 0
+5   pulse 1 1
+0   pulse 2 2
+100 nop
+0   pulse 3 3
+1   pulse 0 4
+done:
+10  halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 4
+CYCLES  = 116

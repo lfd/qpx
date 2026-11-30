@@ -1,0 +1,28 @@
+# The coupling map of the distance-3 rotated surface code: data qubits d0..d8,
+# measure qubits a0..a7, 24 edges. `qpx-layout` derives a wiring from it.
+#
+#                 a4
+#               /   \
+#     d0      d1      d2
+#   /   \   /   \   /
+# a6      a0      a1
+#   \   /   \   /   \
+#     d3      d4      d5
+#       \   /   \   /   \
+#         a2      a3      a7
+#       /   \   /   \   /
+#     d6      d7      d8
+#       \   /
+#         a5
+
+edges = [
+  ["d0", "a0"], ["d1", "a0"], ["d3", "a0"], ["d4", "a0"],
+  ["d1", "a1"], ["d2", "a1"], ["d4", "a1"], ["d5", "a1"],
+  ["d3", "a2"], ["d4", "a2"], ["d6", "a2"], ["d7", "a2"],
+  ["d4", "a3"], ["d5", "a3"], ["d7", "a3"], ["d8", "a3"],
+
+  ["d1", "a4"], ["d2", "a4"],   # top
+  ["d6", "a5"], ["d7", "a5"],   # bottom
+  ["d0", "a6"], ["d3", "a6"],   # left
+  ["d5", "a7"], ["d8", "a7"],   # right
+]

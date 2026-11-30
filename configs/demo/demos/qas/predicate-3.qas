@@ -1,0 +1,18 @@
+# Every fire reads the state register at its own tick. Two pulses with the
+# identical predicate straddle a write to the bit they read: the first is
+# suppressed, the second plays.
+
+.unit 0
+    8 pulsenz l1 0 1     # tick 8: l1 == 0, suppressed
+    4 set l1             # tick 12, commits at 13
+    8 pulsenz l1 1 1     # tick 20: l1 == 1, plays
+done:
+    4 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 24

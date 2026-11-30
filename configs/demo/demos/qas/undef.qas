@@ -1,0 +1,14 @@
+# Exercises the bad-opcode fault: undef (opcode 0, the all-zeros word, so
+# erased program memory reads as it) always raises BADOPCODE the moment
+# dispatch reaches it. The halt after it is never executed.
+
+.unit 0
+undef
+halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = 0
+FAULT   = badopcode

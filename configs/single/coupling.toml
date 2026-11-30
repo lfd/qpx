@@ -1,0 +1,4 @@
+# The coupling map; `qpx-layout` derives a wiring from it.
+edges = [
+  ["q0", "q1"],
+]

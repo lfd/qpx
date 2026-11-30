@@ -1,0 +1,15 @@
+# The coupling map; `qpx-layout` derives a wiring from it.
+
+# The qubits that appear in no edge.
+qubits = []
+
+# Undirected edges: q0..q6 form one ring.
+edges = [
+  ["q0", "q1"],
+  ["q1", "q2"],
+  ["q2", "q3"],
+  ["q3", "q4"],
+  ["q4", "q5"],
+  ["q5", "q6"],
+  ["q6", "q0"],
+]

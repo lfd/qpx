@@ -1,0 +1,18 @@
+# A readback whose predicate fails has no deadline: it lands far inside
+# d_ro, but l1 is clear, so it does not read and raises no fault.
+# The program arms the channel itself, so a result of an earlier program is
+# not valid at the readback. The run halts at `done` with one pulse.
+
+.unit 0
+0  pulse 7 1            # arm the discriminators
+8  readbacknz l1 7 0 l4 # l1 is clear, so this never looks
+done:
+10 halt
+
+.meta
+UNIT_MASK = u0
+
+.unittest
+STOP_PC = done
+PULSES  = 1
+CYCLES  = 18
