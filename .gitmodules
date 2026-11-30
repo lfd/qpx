@@ -1,0 +1,9 @@
+[submodule "srcs/litex/litex"]
+	path = srcs/litex/litex
+	url = git@gitlab.oth-regensburg.de:IM/lfd/projects/sysqc/litex.git
+[submodule "srcs/vexiiriscv"]
+	path = srcs/vexiiriscv
+	url = https://github.com/SpinalHDL/VexiiRiscv.git
+[submodule "srcs/libquantum"]
+	path = srcs/libquantum
+	url = https://github.com/lfd/libquantum.git

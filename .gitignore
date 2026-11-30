@@ -1,0 +1,15 @@
+/.direnv/
+/.venv/
+/build/
+__pycache__/
+*.pyc
+
+# litex_setup.py clones the LiteX repositories here; only the submodule is ours.
+/srcs/litex/*
+!/srcs/litex/litex
+
+# The west workspace
+/srcs/zephyr/
+
+# LiteX writes this next to the out-of-tree sim modules it builds.
+/srcs/variables.mak
