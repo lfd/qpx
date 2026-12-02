@@ -41,6 +41,7 @@
           pillow
           qutip
           stim
+          distlib
         ] ++ pkgs.lib.optional (system == "x86_64-linux") (clifft ps));
 
         # The one RISC-V toolchain: Zephyr's rv32, the BIOS builds with it too.
@@ -100,6 +101,41 @@
             lapack
 
             tomlc17
+
+            glib
+            pixman
+            capstone
+            spice
+            snappy
+            vde2
+            virglrenderer
+            libepoxy
+            mesa
+            rutabaga_gfx
+            libusb1
+            usbredir
+            libseccomp
+            numactl
+            zstd
+            lzo
+            bzip2
+            libaio
+            liburing
+            curl
+            libiscsi
+            gnutls
+            libtasn1
+            libcap_ng
+            libcacard
+            libcbor
+            brltty
+            fuse3
+            libpng
+            systemdMinimal
+            alsa-lib
+            libpulseaudio
+            libjack2
+            pipewire
           ];
 
           shellHook = ''
