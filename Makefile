@@ -1,8 +1,11 @@
-# QPX build and simulation entry points; every knob is above CPU_TYPE.
+# QPX build and simulation entry points; every knob is above QPX_BUNDLE.
 
 # sim, or one of SUPPORTED_BOARDS further down.
 TARGET ?= sim
 #TARGET ?= vcu118
+
+CPU_TYPE    := vexiiriscv
+CPU_VARIANT := qpx
 
 # One machine per bundle: configs/<name>/ holds system, layout, calib, demos.
 #QPX_CONFIG ?= single
@@ -36,9 +39,6 @@ endif
 EXTRA_ARGS ?=
 BUILD_DIR  ?= build
 PYTHON     ?= python
-
-CPU_TYPE    := vexiiriscv
-CPU_VARIANT := qpx
 
 # The tools' fallback for --system, inherited by a shell under `make sim-tmux`.
 export QPX_SYSTEM
