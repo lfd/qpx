@@ -6,6 +6,8 @@ TARGET ?= sim
 
 CPU_TYPE    := vexiiriscv
 CPU_VARIANT := qpx
+#CPU_TYPE    := qemu
+#CPU_VARIANT := rv32
 
 # One machine per bundle: configs/<name>/ holds system, layout, calib, demos.
 #QPX_CONFIG ?= single
@@ -27,6 +29,7 @@ SIM_THREADS ?= 1
 #   MT48LC16M16  64 MiB (0x04000000)
 #   MT48LC32M8   128 MiB (0x08000000)
 SIM_SDRAM := MT48LC4M16
+QEMU_RAM_SIZE := 0x01000000
 
 # The sys clock is the system's tick_hz over this. 4 is a board, 1 is cheap.
 QPX_CLK_RATIO ?= 1
@@ -80,15 +83,19 @@ COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
                --qpx-verilog $(abspath $(QPX_V))
 
 # Per-target flags ARGS_<t>; a board also needs BOARD_<t> and SUPPORTED_BOARDS.
-ARGS_sim    := --with-sdram \
-                --sdram-module $(SIM_SDRAM) \
-                --with-ethernet \
+ARGS_sim    := --with-ethernet \
                 --threads $(SIM_THREADS) \
                 --qpx-clk-ratio $(QPX_CLK_RATIO) \
                 --qpx-vsim $(abspath srcs/qpx-vsim) \
                 --uart-tcp \
                 --sim-speed \
                 --sim-speed-interval 5
+ifeq ($(CPU_TYPE),qemu)
+ARGS_sim     += --integrated-main-ram-size $(QEMU_RAM_SIZE)
+else
+ARGS_sim     += --with-sdram \
+                --sdram-module $(SIM_SDRAM)
+endif
 ARGS_vcu118  :=
 BOARD_vcu118 := xilinx_vcu118
 
