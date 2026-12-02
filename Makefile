@@ -30,6 +30,7 @@ endif
 
 EXTRA_ARGS ?=
 BUILD_DIR  ?= build
+PYTHON     ?= python
 
 CPU_TYPE    := vexiiriscv
 CPU_VARIANT := qpx
@@ -98,7 +99,7 @@ else
 
   SOC_DIR := $(BUILD_DIR)/$(TARGET)-$(VARIANT)
   SOC_SCRIPT := srcs/litex/litex-boards/litex_boards/targets/$(BOARD_$(TARGET)).py
-  SOC_CMD := python -m litex_boards.targets.$(BOARD_$(TARGET)) $(COMMON_ARGS) \
+  SOC_CMD := $(PYTHON) -m litex_boards.targets.$(BOARD_$(TARGET)) $(COMMON_ARGS) \
              --qpx-variant $(VARIANT) \
              $(ARGS_$(TARGET)) $(EXTRA_ARGS) --output-dir $(SOC_DIR)
   SOC_GEN := $(SOC_CMD) --build --no-compile
