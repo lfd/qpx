@@ -1,7 +1,7 @@
 # QPX system configuration
 
 A system is described by a configuration bundle, a directory under
-`configs/`. The Makefile selects a bundle with `QPX_CONFIG` (default `demo`)
+`configs/`. The Makefile selects a bundle with `QPX_CONFIG` (default `surface17`)
 and derives `QPX_SYSTEM`, the path of its `system.toml`.
 
 ```

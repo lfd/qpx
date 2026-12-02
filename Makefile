@@ -6,8 +6,8 @@ TARGET ?= sim
 
 # One machine per bundle: configs/<name>/ holds system, layout, calib, demos.
 #QPX_CONFIG ?= single
-QPX_CONFIG ?= demo
-#QPX_CONFIG ?= surface17
+#QPX_CONFIG ?= demo
+QPX_CONFIG ?= surface17
 # Follows from QPX_CONFIG; set it to reach a system outside configs/.
 QPX_SYSTEM ?= configs/$(QPX_CONFIG)/system.toml
 
