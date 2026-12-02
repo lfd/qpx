@@ -41,7 +41,7 @@ QPX_BUNDLE  = $(dir $(QPX_SYSTEM))
 conf := tools/qpx-conf --system $(QPX_SYSTEM)
 
 # Goals that run without reading the system.
-NO_CONF_GOALS := clean check-env check-taps tap-create tap-destroy
+NO_CONF_GOALS := clean setup check-env check-taps tap-create tap-destroy
 ifneq ($(filter-out $(NO_CONF_GOALS),$(or $(MAKECMDGOALS),sim)),)
 # Prerequisites only; simply expanded, so the system is read once per run.
 QPX_LAYOUT := $(shell $(conf) layout)
@@ -238,7 +238,7 @@ qpx-verilog: qpx $(QPX_SYSTEM)
 SIM_RUN := QPX_GEN_INC=$(QPX_GEN_INC) $(SOC_CMD) --sdram-init $(SOC_DIR)/images_{unit}.json
 
 .DEFAULT_GOAL := sim
-.PHONY: sim sim-build sim-cmd sim-tmux bitstream load descriptors zephyr qpx qpx-verilog libquantum qsim demos clean check-env check-taps tap-create tap-destroy FORCE
+.PHONY: sim sim-build sim-cmd sim-tmux bitstream load descriptors zephyr qpx qpx-verilog libquantum qsim demos setup clean check-env check-taps tap-create tap-destroy FORCE
 
 ifeq ($(TARGET),sim)
 # Everything the run needs, stopping short of launching it.
@@ -272,6 +272,9 @@ $(CSR_JSON): Makefile $(SOC_SCRIPT) $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) 
 $(QPX_HDR_STAMP): $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) $(QPX_STAMP)
 	@$(QPX_GEN) cheaders --system $(QPX_SYSTEM) -o $(QPX_GEN_INC)
 	@touch $@
+
+setup:
+	cd srcs/litex && $(PYTHON) litex/litex_setup.py --init --install
 
 clean:
 	rm -rf $(BUILD_DIR)

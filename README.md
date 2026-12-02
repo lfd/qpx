@@ -20,7 +20,7 @@ direnv allow        # or: nix develop
 LiteX is not provided by Nix. Install it editable into `.venv`, once:
 
 ```
-( cd srcs/litex && python litex/litex_setup.py --init --install )
+make setup
 ```
 
 ## Running a simulation

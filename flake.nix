@@ -129,7 +129,7 @@
             if ! python -c 'import litex' >/dev/null 2>&1; then
               cat <<'EOF'
 qpx: LiteX is not installed in .venv yet. Bootstrap the constellation with:
-    ( cd srcs/litex && python litex/litex_setup.py --init --install )
+    make setup
 EOF
             fi
           '';
