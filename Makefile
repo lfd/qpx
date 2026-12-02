@@ -14,9 +14,6 @@ QPX_SYSTEM ?= configs/$(QPX_CONFIG)/system.toml
 # Boards only: the variant of unit a bitstream is for, as the system names it.
 VARIANT ?= 2q2c
 
-# Beyond one hart the fabric's bus source width has to be derived.
-CORES ?= 1
-
 # Verilator threads for the simulation.
 SIM_THREADS ?= 1
 
@@ -71,7 +68,7 @@ QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 MAKEFLAGS += -j$(shell nproc)
 
 COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
-               --cpu-count $(CORES) --qpx-config $(abspath $(QPX_SYSTEM)) \
+               --qpx-config $(abspath $(QPX_SYSTEM)) \
                --qpx-verilog $(abspath $(QPX_V))
 
 # Per-target flags ARGS_<t>; a board also needs BOARD_<t> and SUPPORTED_BOARDS.
