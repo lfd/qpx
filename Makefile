@@ -17,6 +17,14 @@ VARIANT ?= 2q2c
 # Verilator threads for the simulation.
 SIM_THREADS ?= 1
 
+# SDRAM chip of a simulated unit; main_ram at 32 bits:
+#   EM638325     8 MiB (0x00800000)
+#   MT48LC4M16   16 MiB (0x01000000)
+#   W9812G6JB    32 MiB (0x02000000)
+#   MT48LC16M16  64 MiB (0x04000000)
+#   MT48LC32M8   128 MiB (0x08000000)
+SIM_SDRAM := MT48LC4M16
+
 # The sys clock is the system's tick_hz over this. 4 is a board, 1 is cheap.
 QPX_CLK_RATIO ?= 1
 
@@ -72,10 +80,15 @@ COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
                --qpx-verilog $(abspath $(QPX_V))
 
 # Per-target flags ARGS_<t>; a board also needs BOARD_<t> and SUPPORTED_BOARDS.
-ARGS_sim    := --with-sdram --with-ethernet --threads $(SIM_THREADS) \
+ARGS_sim    := --with-sdram \
+                --sdram-module $(SIM_SDRAM) \
+                --with-ethernet \
+                --threads $(SIM_THREADS) \
                 --qpx-clk-ratio $(QPX_CLK_RATIO) \
                 --qpx-vsim $(abspath srcs/qpx-vsim) \
-                --uart-tcp --sim-speed --sim-speed-interval 5
+                --uart-tcp \
+                --sim-speed \
+                --sim-speed-interval 5
 ARGS_vcu118  :=
 BOARD_vcu118 := xilinx_vcu118
 
