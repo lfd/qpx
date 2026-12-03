@@ -132,7 +132,7 @@ reference engine meets them.
 
 Development is simulation-first, on LiteX and Verilator. The simulator is one
 flattened Verilator model with the units `unit_0` … `unit_{n-1}`, sized by
-the system configuration (`--qpx-config`, [CONFIG.md](CONFIG.md)). The QPX
+the system configuration (`--system`, [CONFIG.md](CONFIG.md)). The QPX
 clock is one net shared by all units, and every control processor has a
 clocker of its own. A run is therefore bit-identical from run to run, with
 the signals of all units on a single timebase.

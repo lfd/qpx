@@ -76,9 +76,7 @@ QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 
 MAKEFLAGS += -j$(shell nproc)
 
-COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
-               --qpx-config $(abspath $(QPX_SYSTEM)) \
-               --qpx-verilog $(abspath $(QPX_V))
+COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT)
 
 # Per-target flags ARGS_<t>; a board also needs BOARD_<t> and SUPPORTED_BOARDS.
 ARGS_sim    := --with-ethernet \
@@ -103,8 +101,9 @@ $(if $(or $(filter sim,$(TARGET)),$(filter $(TARGET),$(SUPPORTED_BOARDS))),,$(er
 
 ifeq ($(TARGET),sim)
   SOC_DIR := $(BUILD_DIR)/$(TARGET)
-  SOC_SCRIPT := srcs/litex/litex/litex/tools/litex_sim.py
-  SOC_CMD := litex_sim $(COMMON_ARGS) $(ARGS_$(TARGET)) $(EXTRA_ARGS) --output-dir $(SOC_DIR)
+  SOC_SCRIPT := tools/qpx-sim $(wildcard srcs/qpx-python/qpx/litex/*.py)
+  SOC_CMD := tools/qpx-sim --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
+             $(COMMON_ARGS) $(ARGS_$(TARGET)) $(EXTRA_ARGS)
   SOC_GEN := $(SOC_CMD) --no-compile
 else
   # A bitstream is for one variant of unit; the node comes from SDRAM.
@@ -287,8 +286,8 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 check-env:
-	@command -v litex_sim >/dev/null 2>&1 || { \
-		echo "litex_sim not found - enter the dev shell first (direnv allow, or: nix develop)"; \
+	@$(PYTHON) -c "import litex, qpx" 2>/dev/null || { \
+		echo "no litex or qpx in $(PYTHON) - enter the dev shell first (direnv allow, or: nix develop)"; \
 		exit 1; }
 
 check-taps:

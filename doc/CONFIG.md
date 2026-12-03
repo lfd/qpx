@@ -443,7 +443,7 @@ The Python tools take `--system <system.toml>` and fall back to
 | `qpx-gen cheaders`   | system, `layout`                                | the `qpx_*.h` headers          |
 | `qpx-gen dts`        | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
 | `qpx-gen python`     | nothing                                         | `qpx_qab.py`                   |
-| `litex_sim`          | system, the netlists                            | `csr.json`, the simulator      |
+| `qpx-sim`            | system, the netlists                            | `csr.json`, the simulator      |
 | qpx-vsim             | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-zephyr-overlay` | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
@@ -466,7 +466,7 @@ system.toml ──→ qpx-gen verilog    ──→ qpx_<variant>.v ──┐
 system.toml ──→ qpx-gen cheaders   ──→ qpx_*.h           │
 system.toml ──→ qpx-gen dts        ──→ qpx.dtsi          │
                 qpx-gen python     ──→ qpx_qab.py        │
-system.toml ──→ litex_sim ←──────────────────────────────┘
+system.toml ──→ qpx-sim   ←──────────────────────────────┘
                     └──→ csr.json, the simulator
 csr.json,
 qpx.dtsi    ──→ qpx-zephyr-overlay ──→ qpx.overlay ──→ west ──→ zephyr.bin
