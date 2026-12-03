@@ -52,6 +52,7 @@ paths relative to `system.toml`. The Python reader rejects an unknown key.
 | `code`     | no       | path of the error-correcting code                            |
 | `qcp_port` | no       | TCP port the host dials on each unit; default 4223           |
 | `sim`      | no       | the keys of the simulation, see `[sim]`                      |
+| `board`    | no       | the bitstreams of the system, see `[board.<name>]`           |
 
 - The column gives the requirement of the Python reader, which all tools in
   `tools/` share. A tool that needs an optional file fails without it:
@@ -141,6 +142,28 @@ The keys of a simulated system.
 the address of the host on the bridge with its prefix length, as in
 `10.42.254.254/16`. `qpx-net` creates the taps and the bridge, and
 `qpx-descriptors` takes the prefix length from `address`.
+
+## [board.&lt;name&gt;]
+
+An entry describes one bitstream: a board that carries one unit.
+
+| key          | required | meaning                                  |
+|--------------|----------|------------------------------------------|
+| `type`       | yes      | the board, `vcu118`                      |
+| `variant`    | yes      | variant of the unit, of `[unit.variant]` |
+| `sys_clk_hz` | yes      | clock of the CPU in Hz                   |
+| `qpx_clk_hz` | yes      | clock of the engine in Hz                |
+
+The name is free. The node of a board follows from the descriptor in its
+SDRAM, so all boards of one variant run the same bitstream.
+
+```toml
+[board.vcu118_3q5c]
+type = "vcu118"
+variant = "3q5c"
+sys_clk_hz = 125000000
+qpx_clk_hz = 125000000
+```
 
 ## [unit]
 

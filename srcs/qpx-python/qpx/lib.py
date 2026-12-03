@@ -103,6 +103,13 @@ def require(where, cfg, keys):
             die(f"{where}: no '{key}'")
 
 
+def whole(where, cfg, key, unit):
+    n = cfg[key]
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+        die(f"{where}: {key} is a positive whole number of {unit}, not {n!r}")
+    return n
+
+
 def indexed(where, table):
     """A table keyed by position as a list; the keys are dense from 0."""
     out = []
@@ -389,6 +396,28 @@ class Bridge:
         self.address = cfg["address"]
 
 
+class Board:
+    """[board.<name>]: one bitstream, a board with a unit of one variant."""
+
+    TYPES = ("vcu118",)
+    KEYS = ("type", "variant", "sys_clk_hz", "qpx_clk_hz")
+
+    def __init__(self, where, name, cfg, variants):
+        reject_unknown(where, cfg, self.KEYS)
+        require(where, cfg, self.KEYS)
+        self.name = name
+        self.type = cfg["type"]
+        if self.type not in self.TYPES:
+            die(f"{where}: no type of board '{self.type}' "
+                f"({', '.join(self.TYPES)})")
+        self.variant = cfg["variant"]
+        if self.variant not in variants:
+            die(f"{where}: no variant of unit '{self.variant}' "
+                f"({', '.join(sorted(variants))})")
+        self.sys_clk_hz = whole(where, cfg, "sys_clk_hz", "hertz")
+        self.qpx_clk_hz = whole(where, cfg, "qpx_clk_hz", "hertz")
+
+
 class SystemConfig:
     """A system and every file it pins, checked here; a missing pin is None."""
 
@@ -396,7 +425,7 @@ class SystemConfig:
                 "d_ro")
     UNIT = ("unit", "ip", "mac")
     PINNED = ("coupling", "layout", "calib", "code")
-    OPTIONAL = ("qcp_port", "sim")
+    OPTIONAL = ("qcp_port", "sim", "board")
     DECODER = ("decoder", "latency")
 
     # The defaults of a system that names neither.
@@ -436,6 +465,7 @@ class SystemConfig:
         self.segments = max(nodes) + 1
         self.units = self._units(nodes)
         self.decoders = self._decoders(nodes)
+        self.boards = self._boards()
 
         self.f_coupling = self.pin("coupling")
         self.coupling = (CouplingConfig(self.f_coupling)
@@ -569,11 +599,15 @@ class SystemConfig:
         return None if ref is None else self.f_system.parent / ref
 
     def _whole(self, key, unit):
-        n = self.cfg[key]
-        if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
-            die(f"{self.f_system}: {key} is a positive whole number of "
-                f"{unit}, not {n!r}")
-        return n
+        return whole(self.f_system, self.cfg, key, unit)
+
+    def _boards(self):
+        """The bitstreams of the system, by name."""
+        boards = {}
+        for name, cfg in self.cfg.get("board", {}).items():
+            where = f"{self.f_system}: [board.{name}]"
+            boards[name] = Board(where, name, cfg, self.unit.variants)
+        return boards
 
     def _qsim_backend(self):
         if self.sim is None:
