@@ -42,6 +42,11 @@ static void qpx_w64(const struct qpx *q, uint32_t reg, uint64_t val)
 	qpx_w(q, reg + 4, (uint32_t)(val >> 32));
 }
 
+static void qpx_ctrl(const struct qpx *q, uint32_t cmd)
+{
+	qpx_w(q, QPX_REG_CTRL, cmd);
+}
+
 static void qpx_irq_set(const struct qpx *q, uint32_t mask)
 {
 	qpx_w(q, QPX_REG_IRQ_ENABLE, mask);
@@ -129,7 +134,7 @@ int qpx_load_program(struct qpx *q, const uint32_t *code, uint32_t n)
 	if (err)
 		return err;
 
-	qpx_w(q, QPX_REG_HALT, 0);
+	qpx_ctrl(q, QPX_CTRL_HALT);
 	for (i = 0; i < n; i++)
 		qpx_w(q, QPX_REG_PROG_BASE + i * 4, code[i]);
 	return 0;
@@ -160,13 +165,13 @@ int qpx_arm(struct qpx *q, uint32_t lead, uint32_t shots)
 	irq_unlock(key);
 	qpx_w(q, QPX_REG_SHOT_COUNT, shots);
 	qpx_w64(q, QPX_REG_T0_LO, lead);
-	qpx_w(q, QPX_REG_ARM, 0);
+	qpx_ctrl(q, QPX_CTRL_ARM);
 	return 0;
 }
 
 void qpx_stop(struct qpx *q)
 {
-	qpx_w(q, QPX_REG_HALT, 0);	/* always allowed, even while active */
+	qpx_ctrl(q, QPX_CTRL_HALT);	/* always allowed, even while active */
 }
 
 /* Device queue into the ring while there is room; the rest stays queued. */

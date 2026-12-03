@@ -15,27 +15,30 @@ object Qpx {
 
   // Register map, byte offsets; the C header is generated from it.
   val R_MAGIC       = 0x00
-  val R_SCRATCH     = 0x04
-  val R_SNAPSHOT    = 0x08   // write: request a snapshot; read bit 0: ready
-  val R_TIMEBASE_LO = 0x0c   // read: snapshot of the timebase
-  val R_TIMEBASE_HI = 0x10
-  val R_ENGINE_STAT = 0x14   // read: status, fault, selector, T=0
-  val R_PULSE_COUNT = 0x18   // read: snapshot of physical pulses since arm
-  val R_T0_LO       = 0x1c   // write: arm tick T0
-  val R_T0_HI       = 0x20
-  val R_ARM         = 0x24   // write: (re)arm at T0
-  val R_HALT        = 0x28   // write: force HALTED (software)
-  val R_UNIT_ID     = 0x2c   // R/W: this unit's identity
-  val R_STOP_PC     = 0x30   // read: snapshot of the pc that stopped the engine
-  val R_RUN_CYCLES  = 0x34   // read: snapshot of the cycles since T0, frozen by halt/fault
-  val R_MAX_UNITS   = 0x38   // read: the mirror's compiled-in system ceiling
-  val R_RESULT      = 0x3c   // read: snapshot of the last committed result, bit 0 = l0
-  val R_IRQ_STATUS  = 0x40   // read: bit 0 run done, bit 1 watermark; write 1: clear
-  val R_IRQ_ENABLE  = 0x44   // R/W: per-bit enable of the interrupt line
-  val R_SHOT_COUNT  = 0x48   // R/W: shots this arm runs; <=1 means one
-  val R_SHOTS_DONE  = 0x4c   // read: snapshot of the shots committed
-  val R_RESULT_FIFO = 0x50   // read: pops one committed result
-  val R_RESULT_LEVEL = 0x54  // read: results waiting in the queue
+  val R_CTRL        = 0x04   // write: one command per write, see CTRL_*; reads 0
+  val R_SCRATCH     = 0x08
+  val R_SNAPSHOT    = 0x0c   // write: request a snapshot; read bit 0: ready
+  val R_TIMEBASE_LO = 0x10   // read: snapshot of the timebase
+  val R_TIMEBASE_HI = 0x14
+  val R_ENGINE_STAT = 0x18   // read: status, fault, selector, T=0
+  val R_PULSE_COUNT = 0x1c   // read: snapshot of physical pulses since arm
+  val R_T0_LO       = 0x20   // write: arm tick T0
+  val R_T0_HI       = 0x24
+  val R_UNIT_ID     = 0x28   // R/W: this unit's identity
+  val R_STOP_PC     = 0x2c   // read: snapshot of the pc that stopped the engine
+  val R_RUN_CYCLES  = 0x30   // read: snapshot of the cycles since T0, frozen by halt/fault
+  val R_MAX_UNITS   = 0x34   // read: the mirror's compiled-in system ceiling
+  val R_RESULT      = 0x38   // read: snapshot of the last committed result, bit 0 = l0
+  val R_IRQ_STATUS  = 0x3c   // read: bit 0 run done, bit 1 watermark; write 1: clear
+  val R_IRQ_ENABLE  = 0x40   // R/W: per-bit enable of the interrupt line
+  val R_SHOT_COUNT  = 0x44   // R/W: shots this arm runs; <=1 means one
+  val R_SHOTS_DONE  = 0x48   // read: snapshot of the shots committed
+  val R_RESULT_FIFO = 0x4c   // read: pops one committed result
+  val R_RESULT_LEVEL = 0x50  // read: results waiting in the queue
+
+  // R_CTRL command bits; of several set in one write only the lowest acts.
+  val CTRL_HALT     = 1      // force HALTED (software stop, fault acknowledge)
+  val CTRL_ARM      = 2      // from HALTED: take T0 and enter ARMED
 
   // R_SNAPSHOT read bit: the snapshot belongs to the last request.
   val SNAPSHOT_READY = 0
@@ -71,20 +74,33 @@ object Qpx {
 
   // The register map and enums as data, for the C-header generator.
   val registers : Seq[(String, Int)] = Seq(
-    "MAGIC"       -> R_MAGIC,     "SCRATCH"   -> R_SCRATCH,
-    "SNAPSHOT"    -> R_SNAPSHOT,
-    "TIMEBASE_LO" -> R_TIMEBASE_LO, "TIMEBASE_HI" -> R_TIMEBASE_HI,
-    "ENGINE_STAT" -> R_ENGINE_STAT, "PULSE_COUNT" -> R_PULSE_COUNT,
-    "T0_LO"       -> R_T0_LO,     "T0_HI"     -> R_T0_HI,
-    "ARM"         -> R_ARM,
-    "HALT"        -> R_HALT,      "UNIT_ID"   -> R_UNIT_ID,
-    "STOP_PC"     -> R_STOP_PC,   "RUN_CYCLES" -> R_RUN_CYCLES,
-    "MAX_UNITS"   -> R_MAX_UNITS, "RESULT"     -> R_RESULT,
-    "IRQ_STATUS"  -> R_IRQ_STATUS, "IRQ_ENABLE" -> R_IRQ_ENABLE,
-    "SHOT_COUNT"  -> R_SHOT_COUNT, "SHOTS_DONE" -> R_SHOTS_DONE,
-    "RESULT_FIFO" -> R_RESULT_FIFO, "RESULT_LEVEL" -> R_RESULT_LEVEL,
-    "UNIT_MASK"   -> R_UNIT_MASK,
-    "PROG_BASE"   -> PROG_BASE)
+    "MAGIC"        -> R_MAGIC,
+    "CTRL"         -> R_CTRL,
+    "SCRATCH"      -> R_SCRATCH,
+    "SNAPSHOT"     -> R_SNAPSHOT,
+    "TIMEBASE_LO"  -> R_TIMEBASE_LO,
+    "TIMEBASE_HI"  -> R_TIMEBASE_HI,
+    "ENGINE_STAT"  -> R_ENGINE_STAT,
+    "PULSE_COUNT"  -> R_PULSE_COUNT,
+    "T0_LO"        -> R_T0_LO,
+    "T0_HI"        -> R_T0_HI,
+    "UNIT_ID"      -> R_UNIT_ID,
+    "STOP_PC"      -> R_STOP_PC,
+    "RUN_CYCLES"   -> R_RUN_CYCLES,
+    "MAX_UNITS"    -> R_MAX_UNITS,
+    "RESULT"       -> R_RESULT,
+    "IRQ_STATUS"   -> R_IRQ_STATUS,
+    "IRQ_ENABLE"   -> R_IRQ_ENABLE,
+    "SHOT_COUNT"   -> R_SHOT_COUNT,
+    "SHOTS_DONE"   -> R_SHOTS_DONE,
+    "RESULT_FIFO"  -> R_RESULT_FIFO,
+    "RESULT_LEVEL" -> R_RESULT_LEVEL,
+    "UNIT_MASK"    -> R_UNIT_MASK,
+    "PROG_BASE"    -> PROG_BASE)
+
+  val ctrlBits : Seq[(String, Int)] = Seq(
+    "HALT" -> CTRL_HALT,
+    "ARM"  -> CTRL_ARM)
 
   val irqBits : Seq[(String, Int)] = Seq(
     "DONE"      -> IRQ_DONE,
@@ -314,7 +330,7 @@ class Qpx(val p : UnitConfig) extends Component {
     // Set once the snapshot belongs to the most recent request.
     val snapshotValid = ackSync === req
 
-    // Engine arm controls: T0 is written first, then R_ARM toggles.
+    // Engine arm controls: T0 is written first, then CTRL_ARM toggles.
     val t0      = Reg(UInt(64 bits)) init(0)
     val unitId  = Reg(UInt(Isa.unitWidth bits)) init(0)
     val armReq  = Reg(Bool())        init(False)
@@ -349,8 +365,14 @@ class Qpx(val p : UnitConfig) extends Component {
 
     factory.onWrite(R_T0_LO) { t0(31 downto 0)  := io.wb.DAT_MOSI.asUInt }
     factory.onWrite(R_T0_HI) { t0(63 downto 32) := io.wb.DAT_MOSI.asUInt }
-    factory.onWrite(R_ARM)   { armReq  := !armReq; results.io.flush := True }
-    factory.onWrite(R_HALT)  { haltReq := !haltReq }
+    factory.onWrite(R_CTRL) {
+      when(io.wb.DAT_MOSI(CTRL_HALT)) {
+        haltReq := !haltReq
+      } elsewhen(io.wb.DAT_MOSI(CTRL_ARM)) {
+        armReq := !armReq
+        results.io.flush := True
+      }
+    }
     factory.read(unitId.resize(32), R_UNIT_ID)
     factory.onWrite(R_UNIT_ID) {
       unitId := io.wb.DAT_MOSI(Isa.unitWidth - 1 downto 0).asUInt

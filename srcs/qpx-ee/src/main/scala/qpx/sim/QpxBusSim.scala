@@ -100,7 +100,7 @@ object QpxBusSim {
       val t0 = rd(R_TIMEBASE_LO) + 500
       wr(R_T0_LO, t0 & 0xffffffffL)
       wr(R_T0_HI, (t0 >> 32) & 0xffffffffL)
-      wr(R_ARM, 0)
+      wr(R_CTRL, 1 << CTRL_ARM)
 
       var status = 0L
       var fault  = 0L
@@ -162,7 +162,7 @@ object QpxBusSim {
       val t0b = rd(R_TIMEBASE_LO) + 500
       wr(R_T0_LO, t0b & 0xffffffffL)
       wr(R_T0_HI, (t0b >> 32) & 0xffffffffL)
-      wr(R_ARM, 0)
+      wr(R_CTRL, 1 << CTRL_ARM)
       assert(rd(R_RESULT_LEVEL) == 0, "arming did not leave an empty queue")
 
       guard = 0

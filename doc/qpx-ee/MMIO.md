@@ -51,33 +51,47 @@ The remaining terms of the register table:
 | Offset | Name          | Acc   | Meaning                                                                    |
 |--------|---------------|-------|----------------------------------------------------------------------------|
 | 0x00   | MAGIC         | R     | constant 0x1a2b3c4d (probe)                                                |
-| 0x04   | SCRATCH       | R/W   | byte-maskable scratch (bring-up)                                           |
-| 0x08   | SNAPSHOT      | R/W   | W: request a snapshot; R bit 0: ready                                      |
-| 0x0c   | TIMEBASE_LO   | R     | snapshot of the timebase, low word                                         |
-| 0x10   | TIMEBASE_HI   | R     | snapshot of the timebase, high word                                        |
-| 0x14   | ENGINE_STAT   | R     | snapshot: status [1:0], fault [4:2], selector [20:5], T=0 line [21]        |
-| 0x18   | PULSE_COUNT   | R     | snapshot: physical pulses since the last write to ARM                      |
-| 0x1c   | T0_LO         | W     | start tick T0, low word                                                    |
-| 0x20   | T0_HI         | W     | start tick T0, high word                                                   |
-| 0x24   | ARM           | W     | from HALTED: take T0 and enter ARMED; every write flushes the result queue |
-| 0x28   | HALT          | W     | force HALTED (software stop, fault acknowledge)                            |
-| 0x2c   | UNIT_ID       | R/W   | identity of the unit, 16 bits; copied into the selector at arm             |
-| 0x30   | STOP_PC       | R     | snapshot: pc that stopped the engine                                       |
-| 0x34   | RUN_CYCLES    | R     | snapshot: cycles since T0 while live, frozen at halt and fault             |
-| 0x38   | MAX_UNITS     | R     | number of segments of the state mirror, fixed in the netlist               |
-| 0x3c   | RESULT        | R     | snapshot: the last result word committed by `shot`, bit 0 = `l0`           |
-| 0x40   | IRQ_STATUS    | R/W1C | bit 0 run done, bit 1 result watermark; write 1 to clear                   |
-| 0x44   | IRQ_ENABLE    | R/W   | per-bit; the line is raised while any enabled bit pends                    |
-| 0x48   | SHOT_COUNT    | R/W   | shots of the run; 0 and 1 both mean one shot; reset value 1                |
-| 0x4c   | SHOTS_DONE    | R     | snapshot: shots committed since the arm                                    |
-| 0x50   | RESULT_FIFO   | R     | reading pops one committed result                                          |
-| 0x54   | RESULT_LEVEL  | R     | results waiting in the queue                                               |
+| 0x04   | CTRL          | W     | commands, one per write (see below); reads 0                               |
+| 0x08   | SCRATCH       | R/W   | byte-maskable scratch (bring-up)                                           |
+| 0x0c   | SNAPSHOT      | R/W   | W: request a snapshot; R bit 0: ready                                      |
+| 0x10   | TIMEBASE_LO   | R     | snapshot of the timebase, low word                                         |
+| 0x14   | TIMEBASE_HI   | R     | snapshot of the timebase, high word                                        |
+| 0x18   | ENGINE_STAT   | R     | snapshot: status [1:0], fault [4:2], selector [20:5], T=0 line [21]        |
+| 0x1c   | PULSE_COUNT   | R     | snapshot: physical pulses since the last ARM command                       |
+| 0x20   | T0_LO         | W     | start tick T0, low word                                                    |
+| 0x24   | T0_HI         | W     | start tick T0, high word                                                   |
+| 0x28   | UNIT_ID       | R/W   | identity of the unit, 16 bits; copied into the selector at arm             |
+| 0x2c   | STOP_PC       | R     | snapshot: pc that stopped the engine                                       |
+| 0x30   | RUN_CYCLES    | R     | snapshot: cycles since T0 while live, frozen at halt and fault             |
+| 0x34   | MAX_UNITS     | R     | number of segments of the state mirror, fixed in the netlist               |
+| 0x38   | RESULT        | R     | snapshot: the last result word committed by `shot`, bit 0 = `l0`           |
+| 0x3c   | IRQ_STATUS    | R/W1C | bit 0 run done, bit 1 result watermark; write 1 to clear                   |
+| 0x40   | IRQ_ENABLE    | R/W   | per-bit; the line is raised while any enabled bit pends                    |
+| 0x44   | SHOT_COUNT    | R/W   | shots of the run; 0 and 1 both mean one shot; reset value 1                |
+| 0x48   | SHOTS_DONE    | R     | snapshot: shots committed since the arm                                    |
+| 0x4c   | RESULT_FIFO   | R     | reading pops one committed result                                          |
+| 0x50   | RESULT_LEVEL  | R     | results waiting in the queue                                               |
 | 0x1000 | UNIT_MASK     | R/W   | bit b of word w: unit 32w+b takes part in the combined reads               |
 | 0x8000 | (program)     | W     | program region: 32-bit instructions, word-addressed                        |
 
 Instruction `i` is written at `PROG_BASE + i*4`. The program store holds
 `prog_words` instructions (1024 in the shipped configurations); the window
 addresses up to 8K.
+
+## Commands
+
+`CTRL` takes the commands of software, one bit each:
+
+| bit | command | effect                                                              |
+|-----|---------|---------------------------------------------------------------------|
+| 1   | HALT    | force HALTED (software stop, fault acknowledge)                     |
+| 2   | ARM     | from HALTED: take T0 and enter ARMED; flushes the result queue      |
+
+A write executes one command. Of several command bits set in one write,
+only the lowest acts. Bits without a command are ignored, and a write
+without a command bit has no effect. The register reads 0.
+
+## Unit mask
 
 `UNIT_MASK` occupies its own pages: the region is 0x2000 bytes, 65536
 bits, one per unit id that the ISA's `sel` can encode, so the format is
@@ -106,7 +120,7 @@ The fault code and `STOP_PC` describe a fault. The tick of a fault is not
 readable.
 
 `STOP_PC` holds the program counter of the instruction that stopped the
-engine: a taken `halt`, a HALT written while the engine is ARMED or in
+engine: a taken `halt`, a HALT command while the engine is ARMED or in
 RUN, or the faulting instruction. For BUSY it is the position of fetch at
 the fault, not the instruction whose pulse fired. The register retains its
 value until the next stop, and arming does not reset it. A HALT in FAULTED
@@ -157,7 +171,7 @@ participating unit is armed with the same count ([SYNC.md](SYNC.md)).
 The results are queued in `RESULT_FIFO`, which is 64 entries deep.
 `RESULT_LEVEL` reads the number of queued results, and each read of
 `RESULT_FIFO` removes one. The value read from an empty queue is
-undefined. A write to `ARM` flushes the queue. A batch longer than the
+undefined. An ARM command flushes the queue. A batch longer than the
 queue must be drained while it runs. A commit while 60 or more results are
 queued, four below the depth, does not discard a shot: it raises the
 OVERFLOW fault, and the run stops.
@@ -185,8 +199,8 @@ LiteX constant `qpx_irq`.
 
 ## Load and arm protocol
 
-Software issues two commands: ARM (HALTED -> ARMED) and HALT (any state
--> HALTED). HALT also acknowledges a fault. The engine advances ARMED ->
+Software issues two commands through `CTRL`: ARM (HALTED -> ARMED) and
+HALT (any state -> HALTED). HALT also acknowledges a fault. The engine advances ARMED ->
 RUN on the first instruction it consumes, then reaches HALTED on a taken
 `halt` or FAULTED on a fault. Software does not write RUN.
 
@@ -200,16 +214,16 @@ A run proceeds as follows. The host commands are those of
 
 1. The host asserts the T=0 line of the system (`hold`). Every timebase
    reads 0.
-2. `stop`: qpxd writes `HALT`. The engine is HALTED and a prior fault is
+2. `stop`: qpxd issues HALT. The engine is HALTED and a prior fault is
    cleared.
 3. `load`: qpxd takes a snapshot and refuses the load unless the engine is
-   HALTED. It writes `HALT`, writes instruction `i` to `PROG_BASE + i*4`
+   HALTED. It issues HALT, writes instruction `i` to `PROG_BASE + i*4`
    for at most `prog_words` instructions, clears the implemented words of
    `UNIT_MASK` and writes the mask that the unit image carries.
 4. `arm <lead> <shots>`: qpxd takes a snapshot and refuses the arm unless
    the engine is HALTED and the T=0 line is held. It clears and enables
    both interrupt sources, writes `SHOT_COUNT`, writes `lead` to `T0_LO`
-   and 0 to `T0_HI`, and writes `ARM`.
+   and 0 to `T0_HI`, and issues ARM.
 5. The host releases the T=0 line (`go`). All timebases count from 0 on
    the same edge, and every engine starts its schedule at tick `lead`.
 
@@ -219,7 +233,7 @@ delay lines ([ISA.md](ISA.md)). No register access checks the lead: an
 instruction whose schedule point has passed when dispatch reaches it
 raises the UNDERRUN fault (`ENGINE_STAT` fault 1).
 
-A write to `ARM` in HALTED has these effects:
+An ARM command in HALTED has these effects:
 
 - T0 is copied into the target accumulator and `UNIT_ID` into the
   selector,
@@ -229,7 +243,7 @@ A write to `ARM` in HALTED has these effects:
 - `RUN_CYCLES` and `SHOTS_DONE` are cleared,
 - the phase frame of every channel is reset, as it is at every `shot`.
 
-Every write to `ARM`, in any state, clears `PULSE_COUNT` and the `RESULT`
+Every ARM command, in any state, clears `PULSE_COUNT` and the `RESULT`
 word and flushes the result queue. Outside HALTED it has no further
 effect, so a FAULTED engine must first be halted. `STOP_PC` keeps its
 value across an arm.
