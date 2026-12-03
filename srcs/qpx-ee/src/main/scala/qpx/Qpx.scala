@@ -37,6 +37,9 @@ object Qpx {
   val R_RESULT_FIFO = 0x50   // read: pops one committed result
   val R_RESULT_LEVEL = 0x54  // read: results waiting in the queue
 
+  // R_SNAPSHOT read bit: the snapshot belongs to the last request.
+  val SNAPSHOT_READY = 0
+
   // R_IRQ_STATUS and R_IRQ_ENABLE bits, one per source.
   val IRQ_DONE      = 0      // the engine left ARMED/RUN for HALTED/FAULTED
   val IRQ_WATERMARK = 1      // the result queue holds RESULT_MARK or more
@@ -325,7 +328,7 @@ class Qpx(val p : UnitConfig) extends Component {
 
     factory.read(U(MAGIC, 32 bits),         R_MAGIC)
     factory.read(scratch,                   R_SCRATCH)
-    factory.read(snapshotValid,             R_SNAPSHOT, 0)
+    factory.read(snapshotValid,             R_SNAPSHOT, SNAPSHOT_READY)
     factory.read(timebaseSnapshot(31 downto 0),  R_TIMEBASE_LO)
     factory.read(timebaseSnapshot(63 downto 32), R_TIMEBASE_HI)
     factory.read(statusSnapshot,            R_ENGINE_STAT)

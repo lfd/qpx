@@ -80,7 +80,7 @@ object QpxBusSim {
       def snapshot() : Unit = {
         wr(R_SNAPSHOT, 0)
         var guard = 0
-        while ((rd(R_SNAPSHOT) & 1) == 0) {
+        while ((rd(R_SNAPSHOT) & (1 << SNAPSHOT_READY)) == 0) {
           dut.sysCd.waitSampling(); guard += 1
           assert(guard < 1000, "snapshot never became ready")
         }

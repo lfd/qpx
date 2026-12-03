@@ -59,7 +59,7 @@ static bool qpx_snapshot(struct qpx *q)
 
 	qpx_w(q, QPX_REG_SNAPSHOT, 1);
 	for (spins = 0; spins < QPX_POLL_LIMIT; spins++) {
-		if (qpx_r(q, QPX_REG_SNAPSHOT) & 1)
+		if (qpx_r(q, QPX_REG_SNAPSHOT) & QPX_SNAPSHOT_READY)
 			return true;
 	}
 	return false;
