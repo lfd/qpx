@@ -206,8 +206,8 @@ Quantum model
 | target                     | what it does                                                       |
 |----------------------------|--------------------------------------------------------------------|
 | `sim`                      | build the SoC, Zephyr, the demos and the model, then run Verilator |
-| `bitstream`                | build the FPGA bitstream (needs `TARGET=<board>` and Vivado)       |
-| `load`                     | load the bitstream onto the board                                  |
+| `bitstream`                | build the bitstreams of the system's boards (needs Vivado)         |
+| `load`                     | load the bitstream of `BOARD` onto the board                       |
 | `qpx`                      | build the QPX tools into `build/qpx/stage/bin`                     |
 | `qpx-verilog`              | generate the engine Verilog into `build/qpx/verilog`               |
 | `demos`                    | assemble the bundle's demo programs into `build/qpx/demos`         |
@@ -233,22 +233,21 @@ Quantum model
 
 | variable        | default                          | meaning                                                                                                                |
 |-----------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| `TARGET`        | `sim`                            | `sim` or a board (`vcu118`)                                                                                            |
-| `VARIANT`       | `2q2c`                           | variant of unit a bitstream is for; boards only                                                                        |
+| `BOARD`         |                                  | a `[board.<name>]` of the system; empty selects all boards                                                             |
 | `QPX_CONFIG`    | `surface17`                      | configuration bundle under `configs/<name>/`                                                                           |
 | `QPX_SYSTEM`    | `configs/<name>/system.toml`     | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/`                                          |
 | `QPX_CLK_RATIO` | `1`                              | QPX clock as a multiple of the sys clock                                                                               |
-| `ZEPHYR_CPU_HZ` | `1000000`                        | the clock the kernel is told it has, so its timeouts pass at about wall speed; `sim` only, empty leaves the SoC's rate |
+| `ZEPHYR_CPU_HZ` | `1000000`                        | kernel clock frequency in the simulation, chosen so that timeouts elapse at about wall-clock speed; empty: SoC rate    |
 | `EXTRA_ARGS`    |                                  | extra SoC generator flags, e.g. `--non-interactive --trace`                                                            |
 | `BUILD_DIR`     | `build`                          | where everything lands                                                                                                 |
 
 Unit count, wiring and publish latency belong to the configuration bundle,
 not the build: `configs/<name>/system.toml`, described in `doc/CONFIG.md`.
 
-A bitstream is built for one variant of unit and lands in
-`build/<target>-<variant>/`. The descriptor in the SDRAM of a board decides
-which node of the system the board is, so two boards of the same variant run
-the same bitstream.
+A bitstream is built per `[board.<name>]` of the system and lands in
+`build/<name>/`. The descriptor in the SDRAM of a board decides which node of
+the system the board is, so two boards of the same variant run the same
+bitstream.
 
 ## License
 

@@ -444,6 +444,7 @@ The Python tools take `--system <system.toml>` and fall back to
 | `qpx-gen dts`        | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
 | `qpx-gen python`     | nothing                                         | `qpx_qab.py`                   |
 | `qpx-sim`            | system, the netlists                            | `csr.json`, the simulator      |
+| `qpx-board`          | system, one variant's netlist                   | `csr.json`, a bitstream        |
 | qpx-vsim             | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-zephyr-overlay` | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |

@@ -1,8 +1,7 @@
 # QPX build and simulation entry points; every knob is above QPX_BUNDLE.
 
-# sim, or one of SUPPORTED_BOARDS further down.
-TARGET ?= sim
-#TARGET ?= vcu118
+# A [board.<name>] of the system; empty is all of them.
+BOARD ?=
 
 CPU_TYPE    := vexiiriscv
 CPU_VARIANT := qpx
@@ -16,9 +15,6 @@ QPX_CONFIG ?= surface17
 # Follows from QPX_CONFIG; set it to reach a system outside configs/.
 QPX_SYSTEM ?= configs/$(QPX_CONFIG)/system.toml
 
-# Boards only: the variant of unit a bitstream is for, as the system names it.
-VARIANT ?= 2q2c
-
 # SDRAM chip of a simulated unit; main_ram at 32 bits:
 #   EM638325     8 MiB (0x00800000)
 #   MT48LC4M16   16 MiB (0x01000000)
@@ -31,10 +27,8 @@ QEMU_RAM_SIZE := 0x01000000
 # The sys clock is the system's tick_hz over this. 4 is a board, 1 is cheap.
 QPX_CLK_RATIO ?= 1
 
-# What the kernel is told its clock is; empty leaves it the SoC's rate.
-ifeq ($(TARGET),sim)
+# Kernel clock in the simulation; empty: SoC rate.
 ZEPHYR_CPU_HZ ?= 1000000
-endif
 
 EXTRA_ARGS ?=
 BUILD_DIR  ?= build
@@ -76,10 +70,8 @@ QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 
 MAKEFLAGS += -j$(shell nproc)
 
-COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT)
-
-# Per-target flags ARGS_<t>; a board also needs BOARD_<t> and SUPPORTED_BOARDS.
-ARGS_sim    := --with-ethernet \
+ARGS_sim    := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
+                --with-ethernet \
                 --qpx-clk-ratio $(QPX_CLK_RATIO) \
                 --qpx-vsim $(abspath srcs/qpx-vsim) \
                 --uart-tcp \
@@ -91,34 +83,15 @@ else
 ARGS_sim     += --with-sdram \
                 --sdram-module $(SIM_SDRAM)
 endif
-ARGS_vcu118  :=
-BOARD_vcu118 := xilinx_vcu118
 
-# What this tree can build; TARGET picks.
-SUPPORTED_BOARDS := vcu118
+SIM_DIR := $(BUILD_DIR)/sim
+SIM_SCRIPT := tools/qpx-sim $(wildcard srcs/qpx-python/qpx/litex/*.py)
+SIM_CMD := tools/qpx-sim --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
+           $(ARGS_sim) $(EXTRA_ARGS)
+CSR_JSON := $(SIM_DIR)/csr.json
 
-$(if $(or $(filter sim,$(TARGET)),$(filter $(TARGET),$(SUPPORTED_BOARDS))),,$(error Unknown TARGET '$(TARGET)'; selectable: sim $(SUPPORTED_BOARDS)))
-
-ifeq ($(TARGET),sim)
-  SOC_DIR := $(BUILD_DIR)/$(TARGET)
-  SOC_SCRIPT := tools/qpx-sim $(wildcard srcs/qpx-python/qpx/litex/*.py)
-  SOC_CMD := tools/qpx-sim --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
-             $(COMMON_ARGS) $(ARGS_$(TARGET)) $(EXTRA_ARGS)
-  SOC_GEN := $(SOC_CMD) --no-compile
-else
-  # A bitstream is for one variant of unit; the node comes from SDRAM.
-  SYSTEM_VARIANTS := $(shell $(conf) variants)
-  $(if $(filter $(VARIANT),$(SYSTEM_VARIANTS)),,$(error VARIANT '$(VARIANT)' is not a variant $(QPX_CONFIG) holds: $(SYSTEM_VARIANTS)))
-
-  SOC_DIR := $(BUILD_DIR)/$(TARGET)-$(VARIANT)
-  SOC_SCRIPT := srcs/litex/litex-boards/litex_boards/targets/$(BOARD_$(TARGET)).py
-  SOC_CMD := $(PYTHON) -m litex_boards.targets.$(BOARD_$(TARGET)) $(COMMON_ARGS) \
-             --qpx-variant $(VARIANT) \
-             $(ARGS_$(TARGET)) $(EXTRA_ARGS) --output-dir $(SOC_DIR)
-  SOC_GEN := $(SOC_CMD) --build --no-compile
-endif
-
-CSR_JSON := $(SOC_DIR)/csr.json
+BOARD_CMD := tools/qpx-board --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
+             $(if $(BOARD),--board $(BOARD)) $(EXTRA_ARGS)
 
 # Zephyr on the control plane; the workspace is west's, not a submodule.
 ZEPHYR_WS      := srcs/zephyr
@@ -126,7 +99,7 @@ ZEPHYR_SRC      := $(ZEPHYR_WS)/zephyr
 ZEPHYR_ROOT     := srcs/qpx-zephyr
 ZEPHYR_BOARD    := qpx
 ZEPHYR_APP      := $(ZEPHYR_ROOT)/app
-ZEPHYR_DIR      := $(SOC_DIR)/zephyr
+ZEPHYR_DIR      := $(SIM_DIR)/zephyr
 ZEPHYR_OVERLAY  := $(ZEPHYR_DIR)/qpx.overlay
 ZEPHYR_BIN      := $(ZEPHYR_DIR)/build/zephyr/zephyr.bin
 
@@ -162,6 +135,9 @@ $(QPX_DTS_STAMP): $(QPX_SYSTEM) $(SYSTEM_STAMP) $(QPX_STAMP)
 	@$(QPX_GEN) dts --system $(QPX_SYSTEM) -o $(QPX_DTS)
 	@touch $@
 
+# The SoC's SDRAM base, where the kernel runs.
+KERNEL_LOAD := 0x40000000
+
 $(ZEPHYR_OVERLAY): $(CSR_JSON) $(QPX_DTS_STAMP) tools/qpx-zephyr-overlay
 	@mkdir -p $(dir $@)
 	tools/qpx-zephyr-overlay --csr $(CSR_JSON) --qpx-dts $(QPX_DTS) -o $@ \
@@ -175,13 +151,10 @@ zephyr: $(ZEPHYR_OVERLAY) $(QPX_HDR_STAMP) $(ZEPHYR_WS)/.west/config $(ZEPHYR_RE
 	  -DDTC_OVERLAY_FILE=$(abspath $(ZEPHYR_OVERLAY)) \
 	  -DQPX_GENERATED=$(abspath $(QPX_GEN_INC))
 
-# The SoC's SDRAM base, where the kernel runs.
-KERNEL_LOAD := 0x40000000
-
 descriptors: zephyr tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
 	tools/qpx-descriptors --system $(QPX_SYSTEM) --csr $(CSR_JSON) \
 	  --kernel $(ZEPHYR_BIN) --kernel-load $(KERNEL_LOAD) \
-	  --out-dir $(SOC_DIR)
+	  --out-dir $(SIM_DIR)
 
 $(QPX_PY_STAMP): $(QPX_STAMP)
 	@$(QPX_GEN) python -o $(QPX_DIR)/python/
@@ -246,30 +219,22 @@ qpx-verilog: qpx $(QPX_SYSTEM)
 .DEFAULT_GOAL := sim
 .PHONY: sim sim-build bitstream load descriptors zephyr qpx qpx-verilog libquantum qsim demos setup qemu clean check-env check-taps tap-create tap-destroy FORCE
 
-ifeq ($(TARGET),sim)
 # Everything the run needs, stopping short of launching it.
 sim-build: descriptors $(QPX_PY_STAMP) $(QPX_HDR_STAMP) demos qsim \
            | check-env qpx-verilog
 	@$(MAKE) --no-print-directory -s check-taps
 
 sim: sim-build
-	$(SOC_CMD) --sdram-init $(SOC_DIR)/images_{unit}.json
-
-bitstream load:
-	@echo "'$@' needs an FPGA TARGET (e.g. TARGET=vcu118), not sim" >&2; exit 1
-else
-sim:
-	@echo "'sim' needs TARGET=sim (current: $(TARGET)); use 'make bitstream' / 'make load'" >&2; exit 1
+	$(SIM_CMD) --sdram-init $(SIM_DIR)/images_{unit}.json
 
 bitstream: | check-env qpx-verilog
-	$(SOC_CMD) --build
+	$(BOARD_CMD) --build
 
 load: | check-env
-	$(SOC_CMD) --load
-endif
+	$(BOARD_CMD) --load
 
-$(CSR_JSON): Makefile $(SOC_SCRIPT) $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) | check-env qpx-verilog
-	$(SOC_GEN)
+$(CSR_JSON): Makefile $(SIM_SCRIPT) $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) | check-env qpx-verilog
+	$(SIM_CMD) --no-compile
 
 $(QPX_HDR_STAMP): $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) $(QPX_STAMP)
 	@$(QPX_GEN) cheaders --system $(QPX_SYSTEM) -o $(QPX_GEN_INC)

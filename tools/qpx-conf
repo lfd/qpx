@@ -13,8 +13,6 @@ KEYS = {
     "coupling": ("path to the coupling map it pins", lambda r: r.f_coupling),
     "calib": ("path to the calibration it pins", lambda r: r.f_calib),
     "units": ("how many units", lambda r: len(r.units)),
-    "variants": ("the variants of board it holds",
-                 lambda r: " ".join(sorted({u.variant for u in r.units}))),
     "tick_hz": ("the QPX clock in Hz", lambda r: r.tick_hz),
     "qcp_port": ("the port units answer QCP on", lambda r: r.qcp_port),
     "control": ("the system's command channel", lambda r: _ep(r.control)),
