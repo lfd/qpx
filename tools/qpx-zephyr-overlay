@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """The devicetree overlay a Zephyr build needs for this SoC.
 
-The LiteX generator's output, plus the accelerator's node and a ram0 that
-ends before the identity page.
+The LiteX generator's output, plus the interrupt controller, the machine
+timer, the simulator's finish register, the accelerator's node and a ram0
+that ends before the identity page.
 """
 
 import argparse
@@ -54,6 +55,35 @@ def with_qpx(overlay, csr, f_dts):
     return overlay + node
 
 
+def with_soc_nodes(overlay, csr):
+    """Append the nodes the generator has no handler for."""
+    memories = csr.get("memories", {})
+    plic = memories.get("plic")
+    clint = memories.get("clint")
+    if plic is None or clint is None:
+        die("csr.json: no plic or clint memory; this CPU has none?")
+
+    if "&intc0 {" not in overlay:
+        overlay += (f'&intc0 {{\n'
+                    f'    reg = <{plic["base"]:#x} {plic["size"]:#x}>;\n'
+                    f'}};\n')
+    # mtime and mtimecmp sit at fixed offsets into the clint window.
+    if "&mtimer {" not in overlay:
+        overlay += (f'&mtimer {{\n'
+                    f'    reg = <{clint["base"] + 0xbff8:#x} 0x8>,\n'
+                    f'          <{clint["base"] + 0x4000:#x} 0x8>;\n'
+                    f'    reg-names = "mtime", "mtimecmp";\n'
+                    f'}};\n')
+
+    finish = csr.get("csr_registers", {}).get("sim_finish_finish")
+    if finish is not None:
+        overlay += (f'&finish0 {{\n'
+                    f'    reg = <{finish["addr"]:#x} {finish["size"] * 4:#x}>;\n'
+                    f'    reg-names = "finish";\n'
+                    f'}};\n')
+    return overlay
+
+
 def without_identity_page(overlay, csr):
     """Shorten ram0 by its last page, which holds the unit's identity blob."""
     try:
@@ -90,7 +120,8 @@ def main():
             die(f"{GEN} is not on PATH; pass --generator")
 
     csr = read_json(args.csr)
-    overlay = with_qpx(generate(args.csr, f_gen), csr, args.qpx_dts)
+    overlay = with_soc_nodes(generate(args.csr, f_gen), csr)
+    overlay = with_qpx(overlay, csr, args.qpx_dts)
     overlay = without_identity_page(overlay, csr)
     if args.cpu_hz:
         # Zephyr derives its tick rate from the clock frequency.
