@@ -92,3 +92,15 @@ qsim_seed = 1
 [sim.bridge]
 name = "qpxbr"
 address = "10.42.254.254/16"
+
+[board.vcu118_2q2c]
+type = "vcu118"
+variant = "2q2c"
+sys_clk_hz = 125000000
+qpx_clk_hz = 125000000
+
+[board.vcu118_3q3c]
+type = "vcu118"
+variant = "3q3c"
+sys_clk_hz = 125000000
+qpx_clk_hz = 125000000
