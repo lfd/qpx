@@ -84,12 +84,25 @@ addresses up to 8K.
 
 | bit | command | effect                                                              |
 |-----|---------|---------------------------------------------------------------------|
+| 0   | RESET   | return the engine to its power-on state                             |
 | 1   | HALT    | force HALTED (software stop, fault acknowledge)                     |
 | 2   | ARM     | from HALTED: take T0 and enter ARMED; flushes the result queue      |
 
 A write executes one command. Of several command bits set in one write,
 only the lowest acts. Bits without a command are ignored, and a write
 without a command bit has no effect. The register reads 0.
+
+RESET resets the engine in both clock domains: every register of the
+window takes its reset value, the engine is HALTED and the result queue is
+empty. The program store, the timebase and the tick latched at T=0 are
+kept; the timebase is the system's and restarts only with the T=0 line. A
+reset of the sys domain resets the engine in the same way. An access to
+the window during a reset is acknowledged after its end, so software
+issues RESET and continues without waiting.
+
+The engine holds the qpx domain in reset for its first 8 cycles after
+configuration, from the initial values of the bitstream. `qpx_reset`
+resets the qpx domain in addition, including the timebase.
 
 ## Unit mask
 
@@ -200,13 +213,15 @@ LiteX constant `qpx_irq`.
 ## Load and arm protocol
 
 Software issues two commands through `CTRL`: ARM (HALTED -> ARMED) and
-HALT (any state -> HALTED). HALT also acknowledges a fault. The engine advances ARMED ->
-RUN on the first instruction it consumes, then reaches HALTED on a taken
-`halt` or FAULTED on a fault. Software does not write RUN.
+HALT (any state -> HALTED). HALT also acknowledges a fault. The engine
+advances ARMED -> RUN on the first instruction it consumes, then reaches
+HALTED on a taken `halt` or FAULTED on a fault. Software does not write
+RUN.
 
-At boot qpxd compares `MAGIC`, writes `UNIT_ID` and enables both interrupt
-sources. The identity is not part of the netlist: qpxd reads it from the
-identity block that `qpx-descriptors` writes for each unit.
+At boot qpxd issues RESET, compares `MAGIC`, writes `UNIT_ID` and enables
+both interrupt sources. The identity is not part of the netlist: qpxd
+reads it from the identity block that `qpx-descriptors` writes for each
+unit.
 
 A run proceeds as follows. The host commands are those of
 [../QCP.md](../QCP.md), the register accesses those of qpxd

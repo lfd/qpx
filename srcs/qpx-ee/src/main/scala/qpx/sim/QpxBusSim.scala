@@ -184,6 +184,21 @@ object QpxBusSim {
       assert(rd(R_RESULT_LEVEL) == 0, "the queue did not drain")
       assert(rd(R_RESULT) == 0x5, "RESULT is not the last committed word")
 
+      snapshot()
+      val tbBefore = rd(R_TIMEBASE_LO)
+      wr(R_UNIT_ID, 3)
+      wr(R_SHOT_COUNT, 7)
+      wr(R_IRQ_ENABLE, 1 << IRQ_DONE)
+      wr(R_CTRL, 1 << CTRL_RESET)
+      assert(rd(R_UNIT_ID) == 0, "UNIT_ID survived the reset")
+      assert(rd(R_SHOT_COUNT) == 1, "SHOT_COUNT survived the reset")
+      assert(rd(R_IRQ_ENABLE) == 0, "IRQ_ENABLE survived the reset")
+      assert(rd(R_RESULT_LEVEL) == 0, "the queue survived the reset")
+      snapshot()
+      assert(stat(STAT_STATUS) == ST_HALTED, "not HALTED after the reset")
+      assert(rd(R_RESULT) == 0, "RESULT survived the reset")
+      assert(rd(R_TIMEBASE_LO) > tbBefore, "the reset restarted the timebase")
+
       println(s"QpxBusSim PASS: armed at T0=$t0, halted at pc $stopPc " +
         s"after $cycles cycles, $pulses pulses, held at $at; " +
         s"$shots shots drained from the queue")

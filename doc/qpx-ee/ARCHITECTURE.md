@@ -74,8 +74,9 @@ program.
 The engine has two clock domains, the QPX domain of dispatch and the sys
 domain of the control processor. Its interface consists of:
 
-- `qpx_clk`, the QPX clock, and `qpx_reset`, the power-on reset of the QPX
-  domain.
+- `qpx_clk`, the QPX clock, and `qpx_reset`, an external reset of the QPX
+  domain. The engine generates its power-on reset itself
+  ([MMIO.md](MMIO.md)).
 - `qpx_t0`, the T=0 line. While it is held the timebase reads 0, and the
   edge that asserts it latches the tick the timebase had reached.
 - The state mirror: the own segment of 32 global bits as an output and the

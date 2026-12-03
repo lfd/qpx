@@ -37,6 +37,7 @@ object Qpx {
   val R_RESULT_LEVEL = 0x50  // read: results waiting in the queue
 
   // R_CTRL command bits; of several set in one write only the lowest acts.
+  val CTRL_RESET    = 0
   val CTRL_HALT     = 1      // force HALTED (software stop, fault acknowledge)
   val CTRL_ARM      = 2      // from HALTED: take T0 and enter ARMED
 
@@ -99,8 +100,9 @@ object Qpx {
     "PROG_BASE"    -> PROG_BASE)
 
   val ctrlBits : Seq[(String, Int)] = Seq(
-    "HALT" -> CTRL_HALT,
-    "ARM"  -> CTRL_ARM)
+    "RESET" -> CTRL_RESET,
+    "HALT"  -> CTRL_HALT,
+    "ARM"   -> CTRL_ARM)
 
   val irqBits : Seq[(String, Int)] = Seq(
     "DONE"      -> IRQ_DONE,
@@ -134,7 +136,6 @@ class Qpx(val p : UnitConfig) extends Component {
   // The RISC-V's clock domain, carrying both bus faces below.
   val sysCd = ClockDomain.external("sys", cdConfig)
 
-  // One clock shared by every unit; the reset is power-on init only, T=0 is the qpx_t0 line.
   val qpxCd = ClockDomain.external("qpx", cdConfig)
 
   // Word-granular addressing: ADR counts 32-bit words inside the window.
@@ -190,8 +191,36 @@ class Qpx(val p : UnitConfig) extends Component {
   val commitWord   = Bits(Isa.localBits bits)
   val commitFullX  = Bool()
 
-  // Everything that counts qpx_clk.
-  val qpx = new ClockingArea(qpxCd) {
+  val resetReq   = Bool()
+  val resetLevel = Bool()
+  val resetAck   = Bool()
+
+  val por = new ClockingArea(qpxCd.copy(reset = null, config = cdConfig.copy(resetKind = BOOT))) {
+    val count  = Reg(UInt(4 bits)) init(0)
+    val active = !count.msb
+    when(active) { count := count + 1 }
+  }
+  val qpxRootCd = qpxCd.copy(reset = qpxCd.readResetWire || por.active)
+
+  val resetCtl = new ClockingArea(sysCd) {
+    val level   = Reg(Bool()) init(True)
+    val ackSync = BufferCC(resetAck, True)
+    val busy    = level || ackSync
+    resetReq := False
+    when(resetReq)         { level := True }
+    when(level && ackSync) { level := False }
+    resetLevel := level
+  }
+
+  val qpxReset = new ClockingArea(qpxRootCd) {
+    val sync = BufferCC(resetLevel, True)
+    resetAck := sync
+  }
+
+  val sysEngineCd = sysCd.copy(reset = sysCd.readResetWire || resetCtl.busy)
+  val qpxEngineCd = qpxRootCd.copy(reset = qpxRootCd.readResetWire || qpxReset.sync)
+
+  val time = new ClockingArea(qpxRootCd) {
     // Every unit counts the same edges from the same T=0; t0Tick latches the assertion tick.
     val timebase = Reg(UInt(64 bits)) init(0)
     val t0Tick   = Reg(UInt(64 bits)) init(0)
@@ -202,6 +231,12 @@ class Qpx(val p : UnitConfig) extends Component {
     } otherwise {
       timebase := timebase + 1
     }
+    io.eventTick := timebase
+  }
+
+  // Everything that counts qpx_clk.
+  val qpx = new ClockingArea(qpxEngineCd) {
+    import time.{timebase, t0Tick}
 
     // The program BRAM: read port here, write port on the sys side.
     val progMem = Mem(Bits(32 bits), engineParam.progWords)
@@ -224,7 +259,6 @@ class Qpx(val p : UnitConfig) extends Component {
       engine.io.roValid(i)  := io.roValid(i)
     }
     engine.io.busy := io.busy
-    io.eventTick := timebase
     // clockCrossing marks the intentional cross-domain BRAM read.
     engine.io.ir := progMem.readSync(
       engine.io.fetchPc, enable = engine.io.fetchEn, clockCrossing = true)
@@ -319,7 +353,7 @@ class Qpx(val p : UnitConfig) extends Component {
   }
 
   // Everything that counts the CPU's clock.
-  val sys = new ClockingArea(sysCd) {
+  val sys = new ClockingArea(sysEngineCd) {
     // Observable state, shared with the MMIO window.
     val scratch = Reg(Bits(32 bits)) init(0)
 
@@ -366,7 +400,9 @@ class Qpx(val p : UnitConfig) extends Component {
     factory.onWrite(R_T0_LO) { t0(31 downto 0)  := io.wb.DAT_MOSI.asUInt }
     factory.onWrite(R_T0_HI) { t0(63 downto 32) := io.wb.DAT_MOSI.asUInt }
     factory.onWrite(R_CTRL) {
-      when(io.wb.DAT_MOSI(CTRL_HALT)) {
+      when(io.wb.DAT_MOSI(CTRL_RESET)) {
+        resetReq := True
+      } elsewhen(io.wb.DAT_MOSI(CTRL_HALT)) {
         haltReq := !haltReq
       } elsewhen(io.wb.DAT_MOSI(CTRL_ARM)) {
         armReq := !armReq

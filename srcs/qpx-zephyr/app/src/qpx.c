@@ -267,6 +267,7 @@ int qpx_init(struct qpx *q, uintptr_t base, uint16_t unit)
 	q->data_avail = NULL;
 	ring_buf_init(&q->ring, sizeof(q->words), (uint8_t *)q->words);
 
+	qpx_ctrl(q, QPX_CTRL_RESET);
 	magic = qpx_r(q, QPX_REG_MAGIC);
 	if (magic != QPX_MAGIC) {
 		printk("qpx: magic %08x, expected %08x\n", magic, QPX_MAGIC);
