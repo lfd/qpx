@@ -126,7 +126,7 @@ ZEPHYR_SRC      := $(ZEPHYR_WS)/zephyr
 ZEPHYR_ROOT     := srcs/qpx-zephyr
 ZEPHYR_BOARD    := qpx
 ZEPHYR_APP      := $(ZEPHYR_ROOT)/app
-ZEPHYR_DIR      := $(BUILD_DIR)/zephyr
+ZEPHYR_DIR      := $(SOC_DIR)/zephyr
 ZEPHYR_OVERLAY  := $(ZEPHYR_DIR)/qpx.overlay
 ZEPHYR_BIN      := $(ZEPHYR_DIR)/build/zephyr/zephyr.bin
 
