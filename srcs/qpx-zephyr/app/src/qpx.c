@@ -30,6 +30,18 @@ static void qpx_w(const struct qpx *q, uint32_t reg, uint32_t val)
 	sys_write32(val, q->base + reg);
 }
 
+/* A 64-bit value as its _LO register and the _HI one after it. */
+static uint64_t qpx_r64(const struct qpx *q, uint32_t reg)
+{
+	return (uint64_t)qpx_r(q, reg + 4) << 32 | qpx_r(q, reg);
+}
+
+static void qpx_w64(const struct qpx *q, uint32_t reg, uint64_t val)
+{
+	qpx_w(q, reg, (uint32_t)val);
+	qpx_w(q, reg + 4, (uint32_t)(val >> 32));
+}
+
 /* Request a snapshot and wait for it; the captured regs read coherently. */
 static bool qpx_snapshot(struct qpx *q)
 {
@@ -60,8 +72,7 @@ int qpx_stat_read(struct qpx *q, struct qpx_stat *s)
 	s->result = qpx_r(q, QPX_REG_RESULT);
 	s->cycles = qpx_r(q, QPX_REG_RUN_CYCLES);
 	s->shots_done = qpx_r(q, QPX_REG_SHOTS_DONE);
-	s->timebase = (uint64_t)qpx_r(q, QPX_REG_TIMEBASE_HI) << 32 |
-		      qpx_r(q, QPX_REG_TIMEBASE_LO);
+	s->timebase = qpx_r64(q, QPX_REG_TIMEBASE_LO);
 	return 0;
 }
 
@@ -138,8 +149,7 @@ int qpx_arm(struct qpx *q, uint32_t lead, uint32_t shots)
 	qpx_w(q, QPX_REG_IRQ_ENABLE, 3);
 	irq_unlock(key);
 	qpx_w(q, QPX_REG_SHOT_COUNT, shots);
-	qpx_w(q, QPX_REG_T0_LO, lead);
-	qpx_w(q, QPX_REG_T0_HI, 0);
+	qpx_w64(q, QPX_REG_T0_LO, lead);
 	qpx_w(q, QPX_REG_ARM, 0);
 	return 0;
 }
