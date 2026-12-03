@@ -19,9 +19,6 @@ QPX_SYSTEM ?= configs/$(QPX_CONFIG)/system.toml
 # Boards only: the variant of unit a bitstream is for, as the system names it.
 VARIANT ?= 2q2c
 
-# Verilator threads for the simulation.
-SIM_THREADS ?= 1
-
 # SDRAM chip of a simulated unit; main_ram at 32 bits:
 #   EM638325     8 MiB (0x00800000)
 #   MT48LC4M16   16 MiB (0x01000000)
@@ -84,7 +81,6 @@ COMMON_ARGS := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
 
 # Per-target flags ARGS_<t>; a board also needs BOARD_<t> and SUPPORTED_BOARDS.
 ARGS_sim    := --with-ethernet \
-                --threads $(SIM_THREADS) \
                 --qpx-clk-ratio $(QPX_CLK_RATIO) \
                 --qpx-vsim $(abspath srcs/qpx-vsim) \
                 --uart-tcp \

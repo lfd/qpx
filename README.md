@@ -244,7 +244,6 @@ Quantum model
 | `QPX_CONFIG`    | `surface17`                      | configuration bundle under `configs/<name>/`                                                                           |
 | `QPX_SYSTEM`    | `configs/<name>/system.toml`     | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/`                                          |
 | `QPX_QSIM`      | `build/qsim/qpx-qsim-libquantum` | the quantum model that `sim-tmux` starts                                                                               |
-| `SIM_THREADS`   | `1`                              | Verilator threads                                                                                                      |
 | `QPX_CLK_RATIO` | `1`                              | QPX clock as a multiple of the sys clock                                                                               |
 | `ZEPHYR_CPU_HZ` | `1000000`                        | the clock the kernel is told it has, so its timeouts pass at about wall speed; `sim` only, empty leaves the SoC's rate |
 | `EXTRA_ARGS`    |                                  | extra SoC generator flags, e.g. `--non-interactive --trace`                                                            |
