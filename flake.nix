@@ -86,8 +86,7 @@
             # Profiling running python processes (needs sudo: ptrace scope)
             py-spy
 
-            # make sim-tmux
-            tmux
+            # The unit consoles and the qsim tests.
             socat
           ];
 

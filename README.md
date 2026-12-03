@@ -25,22 +25,17 @@ make setup
 
 ## Running a simulation
 
-```
-make sim-tmux
-```
-
-One tmux session: simulator, quantum model and a shell on the left, one
-console per unit on the right. Consoles are also on TCP `2000 + <unit id>`,
-and with `--with-uartbone` each unit's bus is on `3000 + <unit id>`.
-
-By hand, the model comes first. `make sim` connects at startup and fails if
-nothing listens:
+The simulator connects to the quantum model at startup, so the model is
+started first:
 
 ```
 export QPX_SYSTEM=configs/demo/system.toml  # the model reads the system too
 make qsim && qpx-qsim-libquantum -v     # one terminal
 make sim                                # another
 ```
+
+The console of a unit is on TCP `2000 + <unit id>`, and with
+`--with-uartbone` its bus is on `3000 + <unit id>`.
 
 The units need host networking before anything can reach them:
 
@@ -211,7 +206,6 @@ Quantum model
 | target                     | what it does                                                       |
 |----------------------------|--------------------------------------------------------------------|
 | `sim`                      | build the SoC, Zephyr, the demos and the model, then run Verilator |
-| `sim-tmux`                 | the same in one tmux session, with a pane per unit console         |
 | `bitstream`                | build the FPGA bitstream (needs `TARGET=<board>` and Vivado)       |
 | `load`                     | load the bitstream onto the board                                  |
 | `qpx`                      | build the QPX tools into `build/qpx/stage/bin`                     |
@@ -243,7 +237,6 @@ Quantum model
 | `VARIANT`       | `2q2c`                           | variant of unit a bitstream is for; boards only                                                                        |
 | `QPX_CONFIG`    | `surface17`                      | configuration bundle under `configs/<name>/`                                                                           |
 | `QPX_SYSTEM`    | `configs/<name>/system.toml`     | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/`                                          |
-| `QPX_QSIM`      | `build/qsim/qpx-qsim-libquantum` | the quantum model that `sim-tmux` starts                                                                               |
 | `QPX_CLK_RATIO` | `1`                              | QPX clock as a multiple of the sys clock                                                                               |
 | `ZEPHYR_CPU_HZ` | `1000000`                        | the clock the kernel is told it has, so its timeouts pass at about wall speed; `sim` only, empty leaves the SoC's rate |
 | `EXTRA_ARGS`    |                                  | extra SoC generator flags, e.g. `--non-interactive --trace`                                                            |

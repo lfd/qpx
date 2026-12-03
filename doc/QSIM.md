@@ -29,9 +29,6 @@ register of one simulated system. Each model is one binary:
 - `qpx-qsim-clifft` takes the options of `qpx-qsim-stim`. It draws each noise
   event itself and inserts the Pauli into the circuit as a gate.
 
-`QPX_QSIM` names the service and its options for `tools/qpx-tmux`, which
-starts the simulation and the service together.
-
 ## Framing
 
 - A line is ASCII, newline-terminated and at most 256 bytes. A longer line is

@@ -40,7 +40,7 @@ EXTRA_ARGS ?=
 BUILD_DIR  ?= build
 PYTHON     ?= python
 
-# The tools' fallback for --system, inherited by a shell under `make sim-tmux`.
+# The tools' fallback for --system.
 export QPX_SYSTEM
 QPX_BUNDLE  = $(dir $(QPX_SYSTEM))
 conf := tools/qpx-conf --system $(QPX_SYSTEM)
@@ -64,7 +64,8 @@ QPX_DTS  := $(QPX_DIR)/qpx.dtsi
 QPX_GEN := $(QPX_DIR)/stage/bin/qpx-gen
 QPX_STAMP := $(QPX_DIR)/.staged
 
-QPX_GEN_INC := $(abspath $(QPX_DIR)/generated)
+# LiteX runs the sim modules' make, which takes the path from the environment.
+export QPX_GEN_INC := $(abspath $(QPX_DIR)/generated)
 
 # qpx-gen rewrites only outputs whose content changed, so stamps carry the mtime.
 QPX_DTS_STAMP := $(QPX_DIR)/.dts
@@ -103,9 +104,7 @@ $(if $(or $(filter sim,$(TARGET)),$(filter $(TARGET),$(SUPPORTED_BOARDS))),,$(er
 ifeq ($(TARGET),sim)
   SOC_DIR := $(BUILD_DIR)/$(TARGET)
   SOC_SCRIPT := srcs/litex/litex/litex/tools/litex_sim.py
-  # Absolute, so `make sim-cmd` yields a command that runs outside the dev shell.
-  LITEX_SIM := $(shell command -v litex_sim 2>/dev/null || echo litex_sim)
-  SOC_CMD := $(LITEX_SIM) $(COMMON_ARGS) $(ARGS_$(TARGET)) $(EXTRA_ARGS) --output-dir $(SOC_DIR)
+  SOC_CMD := litex_sim $(COMMON_ARGS) $(ARGS_$(TARGET)) $(EXTRA_ARGS) --output-dir $(SOC_DIR)
   SOC_GEN := $(SOC_CMD) --no-compile
 else
   # A bitstream is for one variant of unit; the node comes from SDRAM.
@@ -211,10 +210,6 @@ qsim: libquantum
 	$(MAKE) -C srcs/qpx-qsim BUILD_DIR=$(abspath $(BUILD_DIR)/qsim) \
 	  LIBQUANTUM=$(abspath $(LIBQUANTUM_DIR))
 
-# qpx-tmux runs sim-build itself before it opens the panes.
-sim-tmux:
-	@tools/qpx-tmux $(QPX_SYSTEM)
-
 QPX_ASM   := $(QPX_DIR)/stage/bin/qpx-asm
 QPX_DEMOS := $(QPX_BUNDLE)demos
 
@@ -249,11 +244,8 @@ $(QPX_DIR)/demos/%.qab: $(QPX_DEMOS)/qas/%.qas $(SYSTEM_STAMP) $(QPX_STAMP)
 qpx-verilog: qpx $(QPX_SYSTEM)
 	$(QPX_GEN) verilog --system $(QPX_SYSTEM) -o $(QPX_V)
 
-# LiteX runs the sim modules' make; sim-cmd must carry the path itself.
-SIM_RUN := QPX_GEN_INC=$(QPX_GEN_INC) $(SOC_CMD) --sdram-init $(SOC_DIR)/images_{unit}.json
-
 .DEFAULT_GOAL := sim
-.PHONY: sim sim-build sim-cmd sim-tmux bitstream load descriptors zephyr qpx qpx-verilog libquantum qsim demos setup qemu clean check-env check-taps tap-create tap-destroy FORCE
+.PHONY: sim sim-build bitstream load descriptors zephyr qpx qpx-verilog libquantum qsim demos setup qemu clean check-env check-taps tap-create tap-destroy FORCE
 
 ifeq ($(TARGET),sim)
 # Everything the run needs, stopping short of launching it.
@@ -261,12 +253,8 @@ sim-build: descriptors $(QPX_PY_STAMP) $(QPX_HDR_STAMP) demos qsim \
            | check-env qpx-verilog
 	@$(MAKE) --no-print-directory -s check-taps
 
-# The launch line on its own, for a pane without the dev shell.
-sim-cmd:
-	@echo '$(SIM_RUN)'
-
 sim: sim-build
-	$(SIM_RUN)
+	$(SOC_CMD) --sdram-init $(SOC_DIR)/images_{unit}.json
 
 bitstream load:
 	@echo "'$@' needs an FPGA TARGET (e.g. TARGET=vcu118), not sim" >&2; exit 1

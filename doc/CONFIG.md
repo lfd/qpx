@@ -410,8 +410,7 @@ with `qpx-memory`.
 ## Tools and their inputs
 
 The Python tools take `--system <system.toml>` and fall back to
-`$QPX_SYSTEM`, which `make` exports. `qpx-tmux` takes the system as its
-argument, `qpx-zephyr-overlay` takes no system.
+`$QPX_SYSTEM`, which `make` exports. `qpx-zephyr-overlay` takes no system.
 
 | consumer             | reads                                           | produces                       |
 |----------------------|-------------------------------------------------|--------------------------------|
