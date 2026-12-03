@@ -37,6 +37,11 @@ object Qpx {
   val R_RESULT_FIFO = 0x50   // read: pops one committed result
   val R_RESULT_LEVEL = 0x54  // read: results waiting in the queue
 
+  // R_IRQ_STATUS and R_IRQ_ENABLE bits, one per source.
+  val IRQ_DONE      = 0      // the engine left ARMED/RUN for HALTED/FAULTED
+  val IRQ_WATERMARK = 1      // the result queue holds RESULT_MARK or more
+  val IRQ_SOURCES   = 2
+
   // R/W participant set of the combined reads, bit u is unit u; unimplemented words read zero.
   val R_UNIT_MASK      = 0x1000
   val UNIT_MASK_SIZE   = Isa.unitMaskBits / 8
@@ -71,6 +76,10 @@ object Qpx {
     "RESULT_FIFO" -> R_RESULT_FIFO, "RESULT_LEVEL" -> R_RESULT_LEVEL,
     "UNIT_MASK"   -> R_UNIT_MASK,
     "PROG_BASE"   -> PROG_BASE)
+
+  val irqBits : Seq[(String, Int)] = Seq(
+    "DONE"      -> IRQ_DONE,
+    "WATERMARK" -> IRQ_WATERMARK)
 
   val statuses : Seq[(String, Int)] =
     Seq("HALTED" -> ST_HALTED, "ARMED" -> ST_ARMED, "RUN" -> ST_RUN,
@@ -377,17 +386,17 @@ class Qpx(val p : UnitConfig) extends Component {
     // Bit 0: run done, bit 1: result queue at its watermark; pending until software writes 1.
     val doneSync   = BufferCC(doneToggle, False)
     val donePrev   = RegNext(doneSync) init(False)
-    val irqPending = Reg(Bits(2 bits)) init(0)
-    val irqEnable  = Reg(Bits(2 bits)) init(0)
-    val irqClear   = Bits(2 bits)
-    val irqSet     = Bits(2 bits)
+    val irqPending = Reg(Bits(IRQ_SOURCES bits)) init(0)
+    val irqEnable  = Reg(Bits(IRQ_SOURCES bits)) init(0)
+    val irqClear   = Bits(IRQ_SOURCES bits)
+    val irqSet     = Bits(IRQ_SOURCES bits)
     irqClear := 0
     factory.read(irqPending.resize(32), R_IRQ_STATUS)
-    factory.onWrite(R_IRQ_STATUS) { irqClear := io.wb.DAT_MOSI(1 downto 0) }
+    factory.onWrite(R_IRQ_STATUS) { irqClear := io.wb.DAT_MOSI(IRQ_SOURCES - 1 downto 0) }
     factory.read(irqEnable.resize(32), R_IRQ_ENABLE)
-    factory.onWrite(R_IRQ_ENABLE) { irqEnable := io.wb.DAT_MOSI(1 downto 0) }
-    irqSet(0) := doneSync =/= donePrev
-    irqSet(1) := results.io.occupancy >= RESULT_MARK
+    factory.onWrite(R_IRQ_ENABLE) { irqEnable := io.wb.DAT_MOSI(IRQ_SOURCES - 1 downto 0) }
+    irqSet(IRQ_DONE)      := doneSync =/= donePrev
+    irqSet(IRQ_WATERMARK) := results.io.occupancy >= RESULT_MARK
     // An event in the cycle of the clear survives it.
     irqPending := (irqPending & ~irqClear) | irqSet
     io.irq := (irqPending & irqEnable).orR

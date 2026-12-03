@@ -42,6 +42,16 @@ static void qpx_w64(const struct qpx *q, uint32_t reg, uint64_t val)
 	qpx_w(q, reg + 4, (uint32_t)(val >> 32));
 }
 
+static void qpx_irq_set(const struct qpx *q, uint32_t mask)
+{
+	qpx_w(q, QPX_REG_IRQ_ENABLE, mask);
+}
+
+static void qpx_irq_ack(const struct qpx *q, uint32_t mask)
+{
+	qpx_w(q, QPX_REG_IRQ_STATUS, mask);
+}
+
 /* Request a snapshot and wait for it; the captured regs read coherently. */
 static bool qpx_snapshot(struct qpx *q)
 {
@@ -145,8 +155,8 @@ int qpx_arm(struct qpx *q, uint32_t lead, uint32_t shots)
 	key = irq_lock();
 	ring_buf_reset(&q->ring);
 	q->sent = 0;
-	qpx_w(q, QPX_REG_IRQ_STATUS, 3);
-	qpx_w(q, QPX_REG_IRQ_ENABLE, 3);
+	qpx_irq_ack(q, QPX_IRQ_ALL);
+	qpx_irq_set(q, QPX_IRQ_ALL);
 	irq_unlock(key);
 	qpx_w(q, QPX_REG_SHOT_COUNT, shots);
 	qpx_w64(q, QPX_REG_T0_LO, lead);
@@ -205,7 +215,7 @@ void qpx_stream_resume(struct qpx *q)
 	key = irq_lock();
 	qpx_drain(q, &dry);
 	if (ring_buf_space_get(&q->ring) >= sizeof(uint32_t))
-		qpx_w(q, QPX_REG_IRQ_ENABLE, 3);
+		qpx_irq_set(q, QPX_IRQ_ALL);
 	irq_unlock(key);
 }
 
@@ -225,19 +235,19 @@ static void qpx_isr(const void *arg)
 	bool dry;
 
 	ARG_UNUSED(arg);
-	pending = qpx_r(q, QPX_REG_IRQ_STATUS) & 3;
+	pending = qpx_r(q, QPX_REG_IRQ_STATUS) & QPX_IRQ_ALL;
 	if (!pending)
 		return;
 
 	moved = qpx_drain(q, &dry);
-	qpx_w(q, QPX_REG_IRQ_STATUS, pending);
+	qpx_irq_ack(q, pending);
 	/* A full ring silences the watermark; take() lets it speak again. */
 	if (!dry)
-		qpx_w(q, QPX_REG_IRQ_ENABLE, 1);
+		qpx_irq_set(q, QPX_IRQ_DONE);
 
 	if (moved > 0 && q->data_avail)
 		q->data_avail(q);
-	if ((pending & 1) && q->run_done)
+	if ((pending & QPX_IRQ_DONE) && q->run_done)
 		q->run_done(q);
 }
 
@@ -266,7 +276,7 @@ int qpx_init(struct qpx *q, uintptr_t base, uint16_t unit)
 	IRQ_CONNECT(DT_IRQN(DT_NODELABEL(qpx0)),
 		    DT_IRQ(DT_NODELABEL(qpx0), priority), qpx_isr, NULL, 0);
 	irq_enable(DT_IRQN(DT_NODELABEL(qpx0)));
-	qpx_w(q, QPX_REG_IRQ_ENABLE, 3);
+	qpx_irq_set(q, QPX_IRQ_ALL);
 
 	printk("qpx: unit %u of %u, IRQ on %u\n",
 	       unit, qpx_r(q, QPX_REG_MAX_UNITS), DT_IRQN(DT_NODELABEL(qpx0)));

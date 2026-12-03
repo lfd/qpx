@@ -91,8 +91,8 @@ object QpxBusSim {
       wr(R_SHOT_COUNT, 4)
       assert(rd(R_SHOT_COUNT) == 4, "shot count does not hold its value")
       wr(R_SHOT_COUNT, 1)
-      assert((rd(R_IRQ_STATUS) & 1) == 0, "run-done pending before any run")
-      wr(R_IRQ_ENABLE, 1)
+      assert((rd(R_IRQ_STATUS) & (1 << IRQ_DONE)) == 0, "run-done pending before any run")
+      wr(R_IRQ_ENABLE, 1 << IRQ_DONE)
       assert(!dut.io.irq.toBoolean, "irq asserted before any run")
       snapshot()
       val t0 = rd(R_TIMEBASE_LO) + 500
@@ -113,10 +113,10 @@ object QpxBusSim {
       } while (status != ST_HALTED)
 
       // The halt raised the run-done interrupt; writing 1 clears it.
-      assert((rd(R_IRQ_STATUS) & 1) == 1, "run-done not pending after halt")
+      assert((rd(R_IRQ_STATUS) & (1 << IRQ_DONE)) != 0, "run-done not pending after halt")
       assert(dut.io.irq.toBoolean, "irq line not raised")
-      wr(R_IRQ_STATUS, 1)
-      assert((rd(R_IRQ_STATUS) & 1) == 0, "run-done still pending after clear")
+      wr(R_IRQ_STATUS, 1 << IRQ_DONE)
+      assert((rd(R_IRQ_STATUS) & (1 << IRQ_DONE)) == 0, "run-done still pending after clear")
       assert(!dut.io.irq.toBoolean, "irq line still up after clear")
 
       // The demo commits nothing, so it has no result and no shots done.

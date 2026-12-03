@@ -29,6 +29,8 @@ object QpxGen {
                    "QPX_UNIT_MASK_SIZE" -> f"0x${Qpx.UNIT_MASK_SIZE}%x",
                    "QPX_UNIT_MASK_BITS" -> "(QPX_UNIT_MASK_SIZE * 8)"))
       .defines(Qpx.registers.map { case (n, off) => s"QPX_REG_$n" -> f"0x$off%02x" })
+      .defines(Qpx.irqBits.map  { case (n, b) => s"QPX_IRQ_$n" -> s"(1u << $b)" })
+      .defines(Seq("QPX_IRQ_ALL" -> s"((1u << ${Qpx.IRQ_SOURCES}) - 1)"))
       .enum("qpx_status", Qpx.statuses.map { case (n, v) => s"QPX_ST_$n" -> v })
       .enum("qpx_fault",  Qpx.faults.map   { case (n, v) => s"QPX_FAULT_$n" -> v })
       .result
