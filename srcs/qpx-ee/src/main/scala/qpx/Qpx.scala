@@ -54,6 +54,12 @@ object Qpx {
   val RESULT_MARK  = RESULT_DEPTH / 2
   val RESULT_FULL  = RESULT_DEPTH - 4
 
+  // R_ENGINE_STAT fields as (lsb, width).
+  val STAT_STATUS   = (0, 2)
+  val STAT_FAULT    = (2, 3)
+  val STAT_SELECTOR = (5, Isa.unitWidth)
+  val STAT_T0       = (21, 1)
+
   // R_ENGINE_STAT status field (DispatchStatus binary order).
   val ST_HALTED  = 0
   val ST_ARMED   = 1
@@ -80,6 +86,12 @@ object Qpx {
   val irqBits : Seq[(String, Int)] = Seq(
     "DONE"      -> IRQ_DONE,
     "WATERMARK" -> IRQ_WATERMARK)
+
+  val statFields : Seq[(String, (Int, Int))] = Seq(
+    "STATUS"   -> STAT_STATUS,
+    "FAULT"    -> STAT_FAULT,
+    "SELECTOR" -> STAT_SELECTOR,
+    "T0"       -> STAT_T0)
 
   val statuses : Seq[(String, Int)] =
     Seq("HALTED" -> ST_HALTED, "ARMED" -> ST_ARMED, "RUN" -> ST_RUN,
@@ -250,16 +262,18 @@ class Qpx(val p : UnitConfig) extends Component {
     val heldResult = Reg(Bits(32 bits)) init(0)
     val heldShots  = Reg(UInt(32 bits)) init(0)
 
+    val stat = Bits(32 bits)
+    stat := 0
+    stat(STAT_STATUS._1, STAT_STATUS._2 bits)     := engine.io.status.asBits
+    stat(STAT_FAULT._1, STAT_FAULT._2 bits)       := engine.io.faultCode.asBits
+    stat(STAT_SELECTOR._1, STAT_SELECTOR._2 bits) := engine.io.selector.asBits
+    stat(STAT_T0._1, STAT_T0._2 bits)             := io.qpx_t0.asBits
+
     when(reqSync =/= ack) {
       ack        := reqSync
       heldTime   := Mux(io.qpx_t0, t0Tick, timebase)
       heldPulse  := pulseCount
-      // status[1:0] | fault[4:2] | selector[20:5] | qpx_t0[21].
-      heldStatus := (B(0, 10 bits) ##
-                     io.qpx_t0 ##
-                     engine.io.selector.asBits ##
-                     engine.io.faultCode.asBits ##
-                     engine.io.status.asBits)
+      heldStatus := stat
       heldStopPc := engine.io.stopPc.resized
       heldRun    := engine.io.runCycles
       heldResult := lastCommit.resized

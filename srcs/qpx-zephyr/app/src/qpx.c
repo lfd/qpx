@@ -74,9 +74,9 @@ int qpx_stat_read(struct qpx *q, struct qpx_stat *s)
 	if (!ret)
 		return -EIO;
 	st = qpx_r(q, QPX_REG_ENGINE_STAT);
-	s->status = st & 0x3;
-	s->fault = (st >> 2) & 0x7;
-	s->t0_held = (st >> 21) & 0x1;
+	s->status = FIELD_GET(QPX_STAT_STATUS, st);
+	s->fault = FIELD_GET(QPX_STAT_FAULT, st);
+	s->t0_held = FIELD_GET(QPX_STAT_T0, st);
 	s->stop_pc = qpx_r(q, QPX_REG_STOP_PC);
 	s->pulses = qpx_r(q, QPX_REG_PULSE_COUNT);
 	s->result = qpx_r(q, QPX_REG_RESULT);

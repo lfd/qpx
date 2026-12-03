@@ -85,6 +85,8 @@ object QpxBusSim {
           assert(guard < 1000, "snapshot never became ready")
         }
       }
+      def stat(f : (Int, Int)) : Long =
+        (rd(R_ENGINE_STAT) >> f._1) & ((1L << f._2) - 1)
 
       // Arm at a T0 far enough ahead that dispatch fetches before the first schedule point.
       assert(rd(R_SHOT_COUNT) == 1, "shot count does not default to one shot")
@@ -105,8 +107,8 @@ object QpxBusSim {
       var guard  = 0
       do {
         snapshot()
-        status = rd(R_ENGINE_STAT) & 0x3
-        fault  = (rd(R_ENGINE_STAT) >> 2) & 0x7
+        status = stat(STAT_STATUS)
+        fault  = stat(STAT_FAULT)
         guard += 1
         assert(status != ST_FAULTED, s"engine faulted with code $fault")
         assert(guard < 10000, s"engine never halted (last status $status)")
@@ -137,7 +139,7 @@ object QpxBusSim {
       dut.qpxCd.waitSampling(10)
       snapshot()
       val at = rd(R_TIMEBASE_LO)
-      assert((rd(R_ENGINE_STAT) >> 21 & 1) == 1, "T=0 held not reported")
+      assert(stat(STAT_T0) == 1, "T=0 held not reported")
       assert(at >= before && at < before + 100,
         s"held at $at, expected the tick around $before, not the pinned counter")
 
@@ -166,7 +168,7 @@ object QpxBusSim {
       guard = 0
       do {
         snapshot()
-        status = rd(R_ENGINE_STAT) & 0x3
+        status = stat(STAT_STATUS)
         guard += 1
         assert(guard < 20000, s"batch never halted (last status $status)")
       } while (status != ST_HALTED)
