@@ -140,12 +140,19 @@ class Unit:
 
 
 class UnitConfig:
-    """[unit]: the slots of every variant of board."""
+    """[unit]: the MMIO window and the slots of every variant of board."""
 
-    REQUIRED = ("variant",)
+    REQUIRED = ("variant", "mmio_size")
 
     def __init__(self, where, cfg):
         require(where, cfg, self.REQUIRED)
+        self.mmio_size = cfg["mmio_size"]
+        if (isinstance(self.mmio_size, bool)
+                or not isinstance(self.mmio_size, int)
+                or self.mmio_size <= 0
+                or self.mmio_size & (self.mmio_size - 1)):
+            die(f"{where}: mmio_size is a power of two in bytes, "
+                f"not {self.mmio_size!r}")
         self.variants = {}
         for variant, board in cfg["variant"].items():
             require(f"{where}.variant.{variant}", board, ("slots",))
