@@ -17,6 +17,12 @@
 		zephyr,console = &uart0;
 		zephyr,shell-uart = &uart0;
 		zephyr,sram = &ram0;
+		zephyr,entropy = &entropy0;
+	};
+
+	entropy0: entropy {
+		compatible = "qpx,identity-entropy";
+		status = "okay";
 	};
 
 	cpus {

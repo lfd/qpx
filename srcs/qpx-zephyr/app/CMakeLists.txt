@@ -8,6 +8,7 @@ target_sources(app PRIVATE src/main.c src/qpx.c src/qcp.c
                           ../../qcp-generic/qcp_util.c
                           ../../qpx-abi/qpx_abi.c
                           ../../qpx-platform/c/qab.c)
+target_sources_ifdef(CONFIG_QPX_IDENTITY_ENTROPY app PRIVATE src/entropy.c)
 
 # qpx-gen's register layout, generated from the system; the Makefile says
 # where. Beside it the protocol's home and the engine's hand-written ABI.

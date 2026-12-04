@@ -1,0 +1,9 @@
+config QPX_IDENTITY_ENTROPY
+	bool
+	default y
+	depends on DT_HAS_QPX_IDENTITY_ENTROPY_ENABLED && ENTROPY_GENERATOR
+	select ENTROPY_HAS_DRIVER
+	select ENTROPY_NEEDS_PRNG
+	select NOT_SECURE
+
+source "Kconfig.zephyr"

@@ -1,0 +1,5 @@
+description: The seed of the kernel's PRNG, hashed from the unit's identity blob
+
+compatible: "qpx,identity-entropy"
+
+include: base.yaml
