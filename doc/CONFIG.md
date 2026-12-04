@@ -449,7 +449,7 @@ The Python tools take `--system <system.toml>` and fall back to
 | qpx-vsim             | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-zephyr-overlay` | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
-| `qpx-descriptors`    | system, `csr.json`, the kernel                  | identity blobs, preload maps   |
+| `qpx-descriptors`    | system, `csr.json`                              | identity blobs, preload maps   |
 | `qpx-net`            | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
 | `qpx-ctl`            | system, `layout`                                | nothing                        |
 | `qpx-memory`         | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
@@ -484,5 +484,7 @@ csr.json    ──→ qpx-descriptors    ──→ identity_<i>.bin, images_<i>.
 - The kernel image is identical for all units. The identity of a unit is a
   12-byte record (the magic `QPXU`, id, MAC) that `qpx-descriptors`
   derives. The preload map `images_<i>.json` places it in the last page of
-  `main_ram`. The unit takes its address from the DHCP server of the
-  network, which leases it by the MAC.
+  `main_ram`. The BIOS of the unit netboots the kernel under the MAC: its
+  address and the TFTP server come from DHCP, the kernel and `boot.json`
+  from `build/sim/tftp`, which `make tftp` fills. qpxd leases the address
+  again.

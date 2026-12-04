@@ -163,9 +163,8 @@ tftp: zephyr
 	cp $(ZEPHYR_BIN) $(TFTP_DIR)/zephyr.bin
 	printf '{"zephyr.bin": "$(KERNEL_LOAD)"}\n' > $(TFTP_DIR)/boot.json
 
-descriptors: zephyr tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
+descriptors: tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
 	tools/qpx-descriptors --system $(QPX_SYSTEM) --csr $(CSR_JSON) \
-	  --kernel $(ZEPHYR_BIN) --kernel-load $(KERNEL_LOAD) \
 	  --out-dir $(SIM_DIR)
 
 $(QPX_PY_STAMP): $(QPX_STAMP)

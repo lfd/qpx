@@ -191,12 +191,12 @@ class SimSoC(SoCCore):
             self.bus.add_master(name="uartbone", master=self.uartbone.wishbone)
 
         # BIOS Config ------------------------------------------------------------------------------
-        # Trimmed for simulation. --sdram-init already sets ROM_BOOT_ADDRESS to
-        # the image and SDRAM_TEST_DISABLE to skip the memtest, so the
-        # remaining boot-time cost is the BIOS's own waits:
+        # Trimmed for simulation. --sdram-init already sets SDRAM_TEST_DISABLE
+        # to skip the memtest, so the remaining boot-time cost is the BIOS's
+        # own waits:
         #   NO_DELAYS   - zero the serialboot ACK/CMD timeouts (a quarter-second
         #                 of simulated cycles each) so it falls straight through
-        #                 to romboot.
+        #                 to netboot.
         #   NO_CRC      - skip the BIOS ROM CRC pass.
         #   NO_BUILD_TIME - reproducible BIOS (no timestamp), avoids rebuilds.
         # NO_PROMPT is left off so the BIOS prompt stays available on a boot
@@ -499,9 +499,6 @@ def main():
     shared_sdram_init = None
     if args.sdram_init is not None and "{unit}" not in args.sdram_init:
         shared_sdram_init = read_sdram_init(args.sdram_init)
-        ram_boot_address = get_boot_address(args.sdram_init)
-    elif args.sdram_init is not None:
-        ram_boot_address = get_boot_address(args.sdram_init.format(unit=0))
 
     if args.integrated_main_ram_size:
         if args.ram_init is not None:

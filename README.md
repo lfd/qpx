@@ -49,7 +49,7 @@ make check-taps     # what the host side looks like now
 The simulation runs the RTL of the whole system:
 
 - One complete SoC per unit, that is per `[nodes.N]` entry of `system.toml`
-  with a `unit`, each booting Zephyr out of simulated SDRAM, each taking its
+  with a `unit`, each netbooting Zephyr into simulated SDRAM, each taking its
   identity from its own descriptor.
 - Their QPX engines on one shared, phase-locked clock, counting the same
   global timebase.
@@ -152,8 +152,8 @@ Program
 
 Unit, instantiated once per `[nodes.N]` entry with a `unit`
 
-- VexiiRiscv rv32, M-mode only. No firmware below it; Zephyr boots directly
-  out of simulated SDRAM.
+- VexiiRiscv rv32, M-mode only. The LiteX BIOS netboots Zephyr over DHCP
+  and TFTP under the MAC of the descriptor; nothing runs below Zephyr.
 - One `zephyr.bin` for the whole system. Identity comes from a descriptor in
   the last page of SDRAM, which the devicetree withholds from the kernel.
 - The devicetree declares `qpx`, which is how the operating system discovers
