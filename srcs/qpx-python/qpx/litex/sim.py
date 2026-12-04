@@ -284,12 +284,12 @@ class SimSoC(SoCCore):
             self.ethphy = LiteEthPHYModel(self.platform.request("eth", 0))
             self.add_constant("HW_PREAMBLE_CRC");
 
-            # Ethernet MAC
             self.ethmac = ethmac = LiteEthMAC(
                 phy        = self.ethphy,
                 dw         = 32,
                 interface  = "wishbone",
-                endianness = self.cpu.endianness
+                endianness = self.cpu.endianness,
+                nrxslots   = 8,
             )
             ethmac_rx_region_size = ethmac.rx_slots.constant*ethmac.slot_size.constant
             ethmac_tx_region_size = ethmac.tx_slots.constant*ethmac.slot_size.constant
