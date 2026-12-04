@@ -97,6 +97,8 @@ CSR_JSON := $(SIM_DIR)/csr.json
 BOARD_CMD := tools/qpx-board --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
              $(if $(BOARD),--board $(BOARD)) $(EXTRA_ARGS)
 
+NET_CMD := tools/qpx-net --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR)
+
 # Zephyr on the control plane; the workspace is west's, not a submodule.
 ZEPHYR_WS      := srcs/zephyr
 ZEPHYR_SRC      := $(ZEPHYR_WS)/zephyr
@@ -259,10 +261,10 @@ check-env:
 		exit 1; }
 
 check-taps:
-	tools/qpx-net --system $(QPX_SYSTEM) status
+	$(NET_CMD) status
 
 tap-create:
-	tools/qpx-net --system $(QPX_SYSTEM) create
+	$(NET_CMD) create
 
 tap-destroy:
-	tools/qpx-net --system $(QPX_SYSTEM) destroy
+	$(NET_CMD) destroy

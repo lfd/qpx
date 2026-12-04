@@ -141,7 +141,9 @@ The keys of a simulated system.
 `units` has one entry per unit node, and the taps are unique. `address` is
 the address of the host on the bridge with its prefix length, as in
 `10.42.254.254/16`. `qpx-net` creates the taps and the bridge, and
-`qpx-descriptors` takes the prefix length from `address`.
+`qpx-descriptors` takes the prefix length from `address`. On the bridge,
+`qpx-net` runs a dnsmasq that leases each unit the address of its node by
+its MAC and serves `build/sim/tftp` over TFTP.
 
 ## [board.&lt;name&gt;]
 
@@ -449,7 +451,7 @@ The Python tools take `--system <system.toml>` and fall back to
 | the quantum backends | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-zephyr-overlay` | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
 | `qpx-descriptors`    | system, `[sim.bridge]`, `csr.json`, the kernel  | identity blobs, preload maps   |
-| `qpx-net`            | system, `[sim]`                                 | host taps and bridge           |
+| `qpx-net`            | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
 | `qpx-ctl`            | system, `layout`                                | nothing                        |
 | `qpx-memory`         | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
 | `qpx-logical`        | system, `--code <code.toml>`                    | nothing                        |

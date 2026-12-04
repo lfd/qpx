@@ -88,6 +88,9 @@
 
             # The unit consoles and the qsim tests.
             socat
+
+            # DHCP and TFTP for the units on the host bridge.
+            dnsmasq
           ];
 
           # C libraries the LiteX Verilator sim modules compile and link against.

@@ -40,7 +40,7 @@ The console of a unit is on TCP `2000 + <unit id>`, and with
 The units need host networking before anything can reach them:
 
 ```
-make tap-create     # TAPs and the qpxbr bridge, calls sudo ip itself
+make tap-create     # TAPs, the qpxbr bridge and its dnsmasq, calls sudo itself
 make check-taps     # what the host side looks like now
 ```
 
@@ -215,7 +215,7 @@ Quantum model
 | `zephyr`                   | build the control-plane kernel and its overlay                     |
 | `libquantum`               | build the state vector library                                     |
 | `qsim`                     | build the quantum model services (`doc/QSIM.md`)                   |
-| `tap-create`/`tap-destroy` | host TAPs and the `qpxbr` bridge (root)                            |
+| `tap-create`/`tap-destroy` | host TAPs, the `qpxbr` bridge and its dnsmasq (root)               |
 | `check-taps`               | report what the host network looks like                            |
 | `clean`                    | remove `build/`                                                    |
 
