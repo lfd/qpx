@@ -68,7 +68,9 @@ QPX_PY_STAMP := $(QPX_DIR)/.python
 
 QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 
-MAKEFLAGS += -j$(shell nproc)
+NPROC := $(shell nproc)
+
+MAKEFLAGS += -j$(NPROC)
 
 ARGS_sim    := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
                 --with-ethernet \
@@ -76,7 +78,8 @@ ARGS_sim    := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
                 --qpx-vsim $(abspath srcs/qpx-vsim) \
                 --uart-tcp \
                 --sim-speed \
-                --sim-speed-interval 5
+                --sim-speed-interval 5 \
+                --jobs $(NPROC)
 ifeq ($(CPU_TYPE),qemu)
 ARGS_sim     += --integrated-main-ram-size $(QEMU_RAM_SIZE)
 else
