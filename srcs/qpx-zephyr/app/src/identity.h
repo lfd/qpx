@@ -14,9 +14,7 @@
 struct identity {
 	uint8_t magic[4];
 	uint16_t unit;
-	uint16_t prefix;
 	uint8_t mac[6];
-	uint8_t ip[4];
 } __packed;
 
 #endif

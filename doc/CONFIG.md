@@ -140,10 +140,9 @@ The keys of a simulated system.
 
 `units` has one entry per unit node, and the taps are unique. `address` is
 the address of the host on the bridge with its prefix length, as in
-`10.42.254.254/16`. `qpx-net` creates the taps and the bridge, and
-`qpx-descriptors` takes the prefix length from `address`. On the bridge,
-`qpx-net` runs a dnsmasq that leases each unit the address of its node by
-its MAC and serves `build/sim/tftp` over TFTP.
+`10.42.254.254/16`. `qpx-net` creates the taps and the bridge. On the
+bridge, `qpx-net` runs a dnsmasq that leases each unit the address of its
+node by its MAC and serves `build/sim/tftp` over TFTP.
 
 ## [board.&lt;name&gt;]
 
@@ -450,7 +449,7 @@ The Python tools take `--system <system.toml>` and fall back to
 | qpx-vsim             | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-zephyr-overlay` | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
-| `qpx-descriptors`    | system, `[sim.bridge]`, `csr.json`, the kernel  | identity blobs, preload maps   |
+| `qpx-descriptors`    | system, `csr.json`, the kernel                  | identity blobs, preload maps   |
 | `qpx-net`            | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
 | `qpx-ctl`            | system, `layout`                                | nothing                        |
 | `qpx-memory`         | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
@@ -482,7 +481,8 @@ csr.json    ──→ qpx-descriptors    ──→ identity_<i>.bin, images_<i>.
   the base address, the size and the interrupt of the engine from
   `csr.json`, and shortens the memory of the kernel by the last page of
   `main_ram`.
-- The kernel image is identical for all units. The identity of a unit is an
-  18-byte record (the magic `QPXU`, id, prefix length, MAC, IP) that
-  `qpx-descriptors` derives. The preload map `images_<i>.json` places it in
-  the last page of `main_ram`.
+- The kernel image is identical for all units. The identity of a unit is a
+  12-byte record (the magic `QPXU`, id, MAC) that `qpx-descriptors`
+  derives. The preload map `images_<i>.json` places it in the last page of
+  `main_ram`. The unit takes its address from the DHCP server of the
+  network, which leases it by the MAC.

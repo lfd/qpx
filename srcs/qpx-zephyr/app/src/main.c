@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * The unit's control plane: it reads the identity blob, puts the unit on
- * the network under it, and then answers QCP for the engine.
+ * The unit's control plane: it reads the identity blob, configures the MAC,
+ * then DHCP, and then answers QCP for the engine.
  *
  * The blob sits in the page right past this image's RAM, which the overlay
  * withheld from the devicetree; qpx-descriptors wrote it there through the
@@ -12,7 +12,9 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/net/net_if.h>
+#include <zephyr/net/dhcpv4.h>
 #include <zephyr/net/net_ip.h>
+#include <zephyr/net/net_mgmt.h>
 
 #include "identity.h"
 #include "qcpd.h"
@@ -27,7 +29,8 @@ int main(void)
 {
 	const struct identity *id = (const void *)IDENTITY_AT;
 	struct net_linkaddr *ll;
-	struct in_addr ip, mask;
+	struct net_in_addr *ip;
+	struct net_in_addr mask;
 	struct net_if *iface;
 	int err;
 
@@ -38,10 +41,6 @@ int main(void)
 		printk("qpxd: no identity at %p, read %02x %02x %02x %02x\n",
 		       (const void *)id, id->magic[0], id->magic[1],
 		       id->magic[2], id->magic[3]);
-		return 0;
-	}
-	if (id->prefix > 32) {
-		printk("qpxd: the identity names a prefix of %u\n", id->prefix);
 		return 0;
 	}
 
@@ -61,15 +60,26 @@ int main(void)
 	net_if_down(iface);
 	if (memcmp(id->mac, no_mac, 6) != 0)
 		net_if_set_link_addr(iface, id->mac, 6, NET_LINK_ETHERNET);
-	memcpy(&ip, id->ip, 4);
-	mask.s_addr = htonl(id->prefix ? ~0u << (32 - id->prefix) : 0);
-	net_if_ipv4_addr_add(iface, &ip, NET_ADDR_MANUAL, 0);
-	net_if_ipv4_set_netmask_by_addr(iface, &ip, &mask);
 	net_if_up(iface);
+
+	net_dhcpv4_start(iface);
+	err = net_mgmt_event_wait_on_iface(iface, NET_EVENT_IPV4_DHCP_BOUND,
+					   NULL, NULL, NULL, K_FOREVER);
+	if (err) {
+		printk("qpxd: no DHCP lease: %d\n", err);
+		return 0;
+	}
+	ip = net_if_ipv4_get_global_addr(iface, NET_ADDR_PREFERRED);
+	if (!ip) {
+		printk("qpxd: DHCP bound, but no address on the interface\n");
+		return 0;
+	}
+	mask = net_if_ipv4_get_netmask_by_addr(iface, ip);
 
 	ll = net_if_get_link_addr(iface);
 	printk("qpxd: unit %u up at %u.%u.%u.%u/%u, mac %02x:%02x:%02x:%02x:%02x:%02x\n",
-	       id->unit, id->ip[0], id->ip[1], id->ip[2], id->ip[3], id->prefix,
+	       id->unit, ip->s4_addr[0], ip->s4_addr[1], ip->s4_addr[2],
+	       ip->s4_addr[3], __builtin_popcount(mask.s_addr),
 	       ll->addr[0], ll->addr[1], ll->addr[2],
 	       ll->addr[3], ll->addr[4], ll->addr[5]);
 
