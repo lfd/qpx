@@ -10,7 +10,6 @@ QPX_VEXII_ARGS = " ".join([
     "--with-btb --with-ras --with-gshare",
     "--fetch-l1-ways=4 --fetch-l1-mem-data-width-min=64",
     "--lsu-l1-ways=4 --lsu-l1-mem-data-width-min=64",
-    "--pmp-size=8",
 ])
 QPX_ISA = ["a", "u"]
 
