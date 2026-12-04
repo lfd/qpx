@@ -124,8 +124,8 @@ def main():
     overlay = with_qpx(overlay, csr, args.qpx_dts)
     overlay = without_identity_page(overlay, csr)
     if args.cpu_hz:
-        # Zephyr derives its tick rate from the clock frequency.
-        overlay += f'&cpu0 {{\n    clock-frequency = <{args.cpu_hz}>;\n}};\n'
+        # Zephyr derives its tick rate from the timebase of cpu@0.
+        overlay += f'&cpu0 {{\n    timebase-frequency = <{args.cpu_hz}>;\n}};\n'
     Path(args.out).write_text(overlay)
 
     note(f"{args.out}" + (f", kernel clock {args.cpu_hz} Hz"

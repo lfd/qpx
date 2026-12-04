@@ -27,8 +27,8 @@ QEMU_RAM_SIZE := 0x01000000
 # The sys clock is the system's tick_hz over this. 4 is a board, 1 is cheap.
 QPX_CLK_RATIO ?= 1
 
-# Kernel clock in the simulation; empty: SoC rate.
-ZEPHYR_CPU_HZ ?= 1000000
+# Kernel clock on the verilated CPU.
+ZEPHYR_SIM_CPU_HZ ?= 160000
 
 EXTRA_ARGS ?=
 BUILD_DIR  ?= build
@@ -82,6 +82,7 @@ ARGS_sim     += --integrated-main-ram-size $(QEMU_RAM_SIZE)
 else
 ARGS_sim     += --with-sdram \
                 --sdram-module $(SIM_SDRAM)
+ARGS_overlay := --cpu-hz $(ZEPHYR_SIM_CPU_HZ)
 endif
 
 SIM_DIR := $(BUILD_DIR)/sim
@@ -140,8 +141,7 @@ KERNEL_LOAD := 0x40000000
 
 $(ZEPHYR_OVERLAY): $(CSR_JSON) $(QPX_DTS_STAMP) tools/qpx-zephyr-overlay
 	@mkdir -p $(dir $@)
-	tools/qpx-zephyr-overlay --csr $(CSR_JSON) --qpx-dts $(QPX_DTS) -o $@ \
-	  $(if $(ZEPHYR_CPU_HZ),--cpu-hz $(ZEPHYR_CPU_HZ))
+	tools/qpx-zephyr-overlay --csr $(CSR_JSON) --qpx-dts $(QPX_DTS) -o $@ $(ARGS_overlay)
 
 # west decides for itself what is out of date, so this always runs.
 zephyr: $(ZEPHYR_OVERLAY) $(QPX_HDR_STAMP) $(ZEPHYR_WS)/.west/config $(ZEPHYR_REQS)

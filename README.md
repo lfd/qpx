@@ -231,15 +231,15 @@ Quantum model
 
 ## Variables
 
-| variable        | default                          | meaning                                                                                                                |
-|-----------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| `BOARD`         |                                  | a `[board.<name>]` of the system; empty selects all boards                                                             |
-| `QPX_CONFIG`    | `surface17`                      | configuration bundle under `configs/<name>/`                                                                           |
-| `QPX_SYSTEM`    | `configs/<name>/system.toml`     | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/`                                          |
-| `QPX_CLK_RATIO` | `1`                              | QPX clock as a multiple of the sys clock                                                                               |
-| `ZEPHYR_CPU_HZ` | `1000000`                        | kernel clock frequency in the simulation, chosen so that timeouts elapse at about wall-clock speed; empty: SoC rate    |
-| `EXTRA_ARGS`    |                                  | extra SoC generator flags, e.g. `--non-interactive --trace`                                                            |
-| `BUILD_DIR`     | `build`                          | where everything lands                                                                                                 |
+| variable            | default                      | meaning                                                                       |
+|---------------------|------------------------------|-------------------------------------------------------------------------------|
+| `BOARD`             |                              | a `[board.<name>]` of the system; empty selects all boards                    |
+| `QPX_CONFIG`        | `surface17`                  | configuration bundle under `configs/<name>/`                                  |
+| `QPX_SYSTEM`        | `configs/<name>/system.toml` | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/` |
+| `QPX_CLK_RATIO`     | `1`                          | QPX clock as a multiple of the sys clock                                      |
+| `ZEPHYR_SIM_CPU_HZ` | `160000`                     | kernel clock on the verilated CPU                                             |
+| `EXTRA_ARGS`        |                              | extra SoC generator flags, e.g. `--non-interactive --trace`                   |
+| `BUILD_DIR`         | `build`                      | where everything lands                                                        |
 
 Unit count, wiring and publish latency belong to the configuration bundle,
 not the build: `configs/<name>/system.toml`, described in `doc/CONFIG.md`.
