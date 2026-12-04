@@ -29,7 +29,7 @@ from liteeth.mac       import LiteEthMAC
 
 from qpx.litex        import cpu as qpx_cpu
 from qpx.litex.engine import add_qpx, add_qpx_sources, qpx_ro_in_slots
-from qpx.lib          import add_system_arg, read_system
+from qpx.lib          import IDENTITY_PAGE, add_system_arg, read_system
 
 # IOs ----------------------------------------------------------------------------------------------
 
@@ -323,6 +323,9 @@ class SimSoC(SoCCore):
             # Avoid software reset of the simulated Ethernet PHY.
             self.add_constant("ETH_PHY_NO_RESET")
 
+            self.add_constant("ETH_UDP_BROADCAST")
+            self.add_constant("ETH_WITH_DHCP")
+
         # Sim Finish -------------------------------------------------------------------------------
         # Software-triggered $finish; any unit ends the whole simulation.
         self.sim_finish = SimFinish()
@@ -572,6 +575,11 @@ def main():
                 data_width = conf_soc.bus.data_width,
                 idx        = i,
             )
+        # QEMU's shared RAM is main_ram only from here on.
+        if args.with_ethernet:
+            ram = unit.bus.regions["main_ram"]
+            unit.add_constant("QPX_IDENTITY_ADDR",
+                              ram.origin + ram.size - IDENTITY_PAGE)
         sim_config.add_clocker(("sys_clk", i), freq_hz=sys_clk_freq)
         sim_config.add_clocker(("qpx_clk", i), freq_hz=tick_hz)
 
