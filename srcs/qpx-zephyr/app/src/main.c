@@ -14,19 +14,9 @@
 #include <zephyr/net/net_if.h>
 #include <zephyr/net/net_ip.h>
 
+#include "identity.h"
 #include "qcpd.h"
 #include "qpx.h"
-
-struct identity {
-	uint8_t magic[4];
-	uint16_t unit;
-	uint16_t prefix;
-	uint8_t mac[6];
-	uint8_t ip[4];
-} __packed;
-
-#define IDENTITY_AT (DT_REG_ADDR(DT_NODELABEL(ram0)) + \
-		     DT_REG_SIZE(DT_NODELABEL(ram0)))
 
 /* A simulated board is told its MAC; a real one keeps its own. */
 static const uint8_t no_mac[6];
