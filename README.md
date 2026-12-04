@@ -213,6 +213,7 @@ Quantum model
 | `demos`                    | assemble the bundle's demo programs into `build/qpx/demos`         |
 | `descriptors`              | per-unit device trees and boot images                              |
 | `zephyr`                   | build the control-plane kernel and its overlay                     |
+| `tftp`                     | the kernel and its `boot.json` in `build/sim/tftp`, for netboot    |
 | `libquantum`               | build the state vector library                                     |
 | `qsim`                     | build the quantum model services (`doc/QSIM.md`)                   |
 | `tap-create`/`tap-destroy` | host TAPs, the `qpxbr` bridge and its dnsmasq (root)               |

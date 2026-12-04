@@ -156,6 +156,13 @@ zephyr: $(ZEPHYR_OVERLAY) $(QPX_HDR_STAMP) $(ZEPHYR_WS)/.west/config $(ZEPHYR_RE
 	  -DDTC_OVERLAY_FILE=$(abspath $(ZEPHYR_OVERLAY)) \
 	  -DQPX_GENERATED=$(abspath $(QPX_GEN_INC))
 
+TFTP_DIR := $(SIM_DIR)/tftp
+
+tftp: zephyr
+	@mkdir -p $(TFTP_DIR)
+	cp $(ZEPHYR_BIN) $(TFTP_DIR)/zephyr.bin
+	printf '{"zephyr.bin": "$(KERNEL_LOAD)"}\n' > $(TFTP_DIR)/boot.json
+
 descriptors: zephyr tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
 	tools/qpx-descriptors --system $(QPX_SYSTEM) --csr $(CSR_JSON) \
 	  --kernel $(ZEPHYR_BIN) --kernel-load $(KERNEL_LOAD) \
@@ -222,10 +229,10 @@ qpx-verilog: qpx $(QPX_SYSTEM)
 	$(QPX_GEN) verilog --system $(QPX_SYSTEM) -o $(QPX_V)
 
 .DEFAULT_GOAL := sim
-.PHONY: sim sim-build bitstream load descriptors zephyr qpx qpx-verilog libquantum qsim demos setup qemu clean check-env check-taps tap-create tap-destroy FORCE
+.PHONY: sim sim-build bitstream load descriptors tftp zephyr qpx qpx-verilog libquantum qsim demos setup qemu clean check-env check-taps tap-create tap-destroy FORCE
 
 # Everything the run needs, stopping short of launching it.
-sim-build: descriptors $(QPX_PY_STAMP) $(QPX_HDR_STAMP) demos qsim \
+sim-build: descriptors tftp $(QPX_PY_STAMP) $(QPX_HDR_STAMP) demos qsim \
            | check-env qpx-verilog
 	@$(MAKE) --no-print-directory -s check-taps
 
