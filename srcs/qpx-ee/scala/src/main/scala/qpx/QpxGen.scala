@@ -362,16 +362,22 @@ object QpxGen {
   }
 
   // The same registries for the Python tooling.
-  def qabPy : String =
-    new PyModule("Generated from qpx.Qab by qpx-gen. Do not edit.")
+  def qabFormatPy : String =
+    new PyModule("Generated from qpx.qab.Format by qpx-gen. Do not edit.")
       .consts(Seq(
         "QAB_MAGIC"       -> f"0x${Format.systemMagic}%08x",
         "QAB_UNIT_MAGIC"  -> f"0x${Format.unitMagic}%08x",
-        "QAB_MACHINE_LEN" -> Format.machineLen.toString,
-        "QAB_MACHINE"     -> s""""${Qab.machine}""""))
+        "QAB_MACHINE_LEN" -> Format.machineLen.toString))
       .registry("SYS_", "SYS_NAME", Format.systemChunks)
-      .registry("SEC_", "SEC_NAME", Format.unitChunks ++ Qab.chunks)
+      .registry("SEC_", "SEC_NAME", Format.unitChunks)
       .registry("UT_", "UT_NAME", Format.utKeys)
+      .result
+
+  def qabPy : String =
+    new PyModule("Generated from qpx.Qab by qpx-gen. Do not edit.")
+      .raw("from qpx_qab import *  # noqa: F401,F403")
+      .consts(Seq("QAB_MACHINE" -> s""""${Qab.machine}""""))
+      .extend("SEC_", "SEC_NAME", Qab.chunks)
       .registry("META_", "META_NAME", Qab.metaKeys)
       .registry("PK_", "PK_NAME",
         Qab.profileTypes.map { case (n, v) => n.toUpperCase -> v })
@@ -399,7 +405,7 @@ object QpxGen {
         .text("write qpx_ee_regs.h, qpx_qab.h, qpx_ee_qab.h, qpx_slots.h and qpx_ee_layout.h"),
       cmd("python")
         .action((_, c) => c.copy(mode = "python"))
-        .text("write qpx_qab.py, the same registries for the host tools"),
+        .text("write qpx_qab.py and qpx_ee_qab.py, the same registries for the host tools"),
       cmd("dts")
         .action((_, c) => c.copy(mode = "dts"))
         .text("write the device-tree fragment for the qpx node"),
@@ -483,7 +489,8 @@ object QpxGen {
                         "qpx_slots.h" -> slotsHeader,
                         "qpx_ee_layout.h" -> layoutHeader(c.system.get)))
       case Some(c) if c.mode == "python"   =>
-        genFiles(c, Seq("qpx_qab.py" -> qabPy))
+        genFiles(c, Seq("qpx_qab.py" -> qabFormatPy,
+                        "qpx_ee_qab.py" -> qabPy))
       case Some(c) if c.mode == "dts"      =>
         val path = Paths.get(c.out.get)
         Option(path.getParent).foreach(Files.createDirectories(_))

@@ -27,5 +27,20 @@ class PyModule(banner : String) {
     this
   }
 
+  /** A registry added to one an imported module defines. */
+  def extend(prefix : String, name : String,
+             entries : Seq[(String, Int)]) : this.type = {
+    consts(entries.map { case (n, v) => s"$prefix$n" -> v.toString })
+    sb ++= s"\n$name = {\n    **$name,\n"
+    for ((n, v) <- entries) sb ++= s"    $v: ${'"'}$n${'"'},\n"
+    sb ++= "}\n"
+    this
+  }
+
+  def raw(text : String) : this.type = {
+    sb ++= s"\n$text\n"
+    this
+  }
+
   def result : String = sb.toString
 }

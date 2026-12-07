@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""The .qab container; the constants come from the generated qpx_qab module."""
+"""The .qab container; the constants come from the generated qpx_ee_qab module."""
 
 import struct
 from pathlib import Path
@@ -7,9 +7,9 @@ from pathlib import Path
 from qpx.lib import die, say
 
 try:
-    import qpx_qab as QAB
+    import qpx_ee_qab as QAB
 except ImportError:
-    die("qpx_qab.py has not been generated; run 'make qpx'")
+    die("qpx_ee_qab.py has not been generated; run 'make qpx'")
 
 
 _UNIT_HEADER = struct.Struct(f"<I{QAB.QAB_MACHINE_LEN}sI")
