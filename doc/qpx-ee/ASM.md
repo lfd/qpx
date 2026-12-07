@@ -72,7 +72,7 @@ statebit   = "z" | "l" digit { digit } | "g" digit { digit } | "gs"
 Structure:
 
 ```
-source     = { decoder } unit { unit }
+source     = { decoder | unit }, with at least one unit
 decoder    = ".decoder" number word { textline } ".end"
 textline   = a non-empty line that does not start with "."
 unit       = ".unit" number machine { codeline } { section } ".end"
@@ -261,8 +261,8 @@ instruction stream and drives no channels ([FTQC.md](FTQC.md)).
 `.decoder N model` carries the map of the decoder on segment N, which
 assigns the syndrome and correction bits to the bits of the segments.
 
-`.decoder` precedes the first `.unit`. N is 0 to 65535 (2^16 - 1), and a
-duplicate N is rejected. The body is the sequence of the following lines up to its
+A `.decoder` stands outside every `.unit` block. N is 0 to 65535 (2^16 - 1),
+and a duplicate N is rejected. The body is the sequence of the following lines up to its
 `.end`: comments and blank lines are removed, each line is trimmed, and the
 lines are joined by a newline. `qpxsim` rejects a map whose model differs from
 the decoder the system declares on that segment ([../CONFIG.md](../CONFIG.md)).

@@ -277,8 +277,6 @@ object Asm {
           case ".decoder" :: seg :: model :: Nil =>
             val segment = parseNum(seg, lineNo)
             cur.foreach(b => err(lineNo, s".unit ${b.unit}: missing .end"))
-            if (blocks.nonEmpty) err(lineNo,
-              ".decoder belongs above the first .unit: it is the system's")
             if (segment < 0 || segment > Isa.unitMax) err(lineNo,
               s".decoder $segment out of range (0..${Isa.unitMax})")
             if (decs.exists(_.segment == segment)) err(lineNo,
