@@ -5,12 +5,11 @@ project(qpxd)
 
 set(C_GENERIC ../../qpx-platform/c)
 set(QCP_DIR ../../qcp-generic)
-set(QPX_EE_C ../../qpx-abi)
+set(QPX_EE_C ../../qpx-ee/c)
 
 target_sources(app PRIVATE src/main.c src/qpx.c src/qcp.c
                           ${QCP_DIR}/qcp_server.c
-                          ${QCP_DIR}/qcp_util.c
-                          ${QPX_EE_C}/qpx_abi.c
+                          ${QPX_EE_C}/qpx_ee_abi.c
                           ${C_GENERIC}/qab.c)
 target_sources_ifdef(CONFIG_QPX_IDENTITY_ENTROPY app PRIVATE src/entropy.c)
 

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* A unit that answers QCP without a system behind it.
  *
- * It is what the protocol is tested against - test.sh drives it - and what
+ * It is what the protocol is tested against - test.py drives it - and what
  * qpx-ctl can be pointed at when no simulation is running. The engine is a
  * handful of variables; nothing here pretends to be physics.
  */
@@ -14,12 +14,12 @@
 #include <string.h>
 
 #include "qcp_server.h"
-#include "qcp_util.h"
+#include "qpx_ee_abi.h"
+#include "qpx_qab.h"
 
 #define STUB_SHOTS_MAX	1024
 #define STUB_CHUNK	64
-#define QAB_UNIT_MAGIC	0x32424151u	/* "QAB2", one unit's image */
-#define QAB_UNIT_HEADER	16		/* magic, machine[8], unit */
+#define QAB_UNIT_HEADER	(8 + QAB_MACHINE_LEN)	/* magic, machine, unit */
 
 static volatile sig_atomic_t running = 1;
 
@@ -50,7 +50,7 @@ static void say_stat(struct qcp_req *r, bool push)
 {
 	char line[QCP_LINE_MAX];
 
-	qcp_stat_line(&eng.st, line, sizeof(line));
+	qpx_ee_stat_line(&eng.st, line, sizeof(line));
 	if (push)
 		qcp_push(r->srv, "%s", line);
 	else
@@ -94,7 +94,7 @@ static void op_load(struct qcp_req *r)
 		return;
 	}
 	if (eng.st.status != QPX_ST_HALTED) {
-		qcp_err(r, "EBUSY", "the engine is %s", qpx_status_name(eng.st.status));
+		qcp_err(r, "EBUSY", "the engine is %s", qpx_ee_status_name(eng.st.status));
 		return;
 	}
 
@@ -110,7 +110,7 @@ static void op_arm(struct qcp_req *r)
 	uint32_t i;
 
 	if (eng.st.status != QPX_ST_HALTED) {
-		qcp_err(r, "EBUSY", "the engine is %s", qpx_status_name(eng.st.status));
+		qcp_err(r, "EBUSY", "the engine is %s", qpx_ee_status_name(eng.st.status));
 		return;
 	}
 	if (!eng.st.t0_held) {

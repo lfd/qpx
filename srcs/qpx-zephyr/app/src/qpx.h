@@ -6,7 +6,7 @@
 
 #include <zephyr/sys/ring_buffer.h>
 
-#include "qpx_abi.h"
+#include "qpx_ee_abi.h"
 
 /* Slack between the device queue (64 deep) and the session. */
 #define QPX_RING_WORDS 1024

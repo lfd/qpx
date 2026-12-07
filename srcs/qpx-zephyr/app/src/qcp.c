@@ -23,7 +23,7 @@
 
 #include <qab.h>
 #include <qcp_server.h>
-#include <qcp_util.h>
+#include <qpx_ee_abi.h>
 #include <qpx_qab.h>
 #include <qpx_regs.h>
 
@@ -79,9 +79,9 @@ static void narrate(const struct qpx_stat *st)
 		       st->result);
 	else if (st->status == QPX_ST_FAULTED)
 		printk("qpxd: FAULTED (%s) at pc %u after %u cycles\n",
-		       qpx_fault_name(st->fault), st->stop_pc, st->cycles);
+		       qpx_ee_fault_name(st->fault), st->stop_pc, st->cycles);
 	else
-		printk("qpxd: engine %s\n", qpx_status_name(st->status));
+		printk("qpxd: engine %s\n", qpx_ee_status_name(st->status));
 }
 
 static void op_stat(struct qcp_req *r)
@@ -95,7 +95,7 @@ static void op_stat(struct qcp_req *r)
 		qcp_err(r, "EIO", "the engine did not answer a snapshot");
 		return;
 	}
-	qcp_stat_line(&st, line, sizeof(line));
+	qpx_ee_stat_line(&st, line, sizeof(line));
 	qcp_ok(r, "%s", line);
 	narrate(&st);
 }
@@ -268,7 +268,7 @@ static int push_result(void)
 	err = qpx_stat_read(dev, &st);
 	if (err)
 		return 0;
-	qcp_stat_line(&st, line, sizeof(line));
+	qpx_ee_stat_line(&st, line, sizeof(line));
 	err = qcp_push(&srv, "%s", line);
 	if (err == -EAGAIN)
 		return err;

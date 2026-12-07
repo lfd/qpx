@@ -1,9 +1,9 @@
-# The QCP server half; this builds the stub the protocol is tested against.
+# The engine's C; this builds the stub of a unit the protocol is tested against.
 
-BUILD_DIR ?= $(abspath $(CURDIR)/../../build/qcp-generic)
+BUILD_DIR ?= $(abspath $(CURDIR)/../../../build/qcp-stub)
 
-# The engine's codes, which qcp_util turns into the protocol's words.
-GEN_C ?= $(abspath $(CURDIR)/../../build/generated/c)
+# The engine's codes, which qpx_ee_abi turns into the protocol's words.
+GEN_C ?= $(abspath $(CURDIR)/../../../build/generated/c)
 ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
 ifeq ($(wildcard $(GEN_C)/qpx_regs.h),)
 $(error no qpx_regs.h in $(GEN_C); run make from the top first)
@@ -11,9 +11,9 @@ endif
 endif
 
 OBJ_DIR := $(BUILD_DIR)/obj
-C_GENERIC := ../qpx-platform/c
-QCP_DIR := .
-QPX_EE_C := ../qpx-abi
+C_GENERIC := ../../qpx-platform/c
+QCP_DIR := ../../qcp-generic
+QPX_EE_C := .
 
 CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I$(QCP_DIR) -I$(QPX_EE_C) -I$(C_GENERIC) -I$(GEN_C) \
           -MMD -MP
@@ -28,13 +28,10 @@ $(OBJ_DIR):
 $(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OBJ_DIR)/qpx_abi.o: $(QPX_EE_C)/qpx_abi.c | $(OBJ_DIR)
-	$(CC) $(CFLAGS) -c -o $@ $<
-
 $(OBJ_DIR)/qcp_server.o: $(QCP_DIR)/qcp_server.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/qcp-stub: $(addprefix $(OBJ_DIR)/,qcp_server.o qcp_util.o qpx_abi.o qcp-stub.o)
+$(BUILD_DIR)/qcp-stub: $(addprefix $(OBJ_DIR)/,qcp_server.o qpx_ee_abi.o qcp-stub.o)
 	$(CC) -o $@ $^
 
 test: all
