@@ -4,9 +4,10 @@ BUILD_DIR  ?= $(abspath $(CURDIR)/../../build/qsim)
 LIBQUANTUM ?= $(abspath $(CURDIR)/../../build/libquantum)
 
 OBJ_DIR := $(BUILD_DIR)/obj
+C_GENERIC := ../qpx-platform/c
 
 CFLAGS += -Wall -Wextra -Werror -Wmissing-prototypes -Wunused-macros \
-          -O2 -g -I. -I../qpx-platform/c -MMD -MP
+          -O2 -g -I. -I$(C_GENERIC) -MMD -MP
 
 COMMON := $(addprefix $(OBJ_DIR)/,qsim.o view.o config.o)
 
@@ -26,7 +27,7 @@ $(OBJ_DIR)/model-libquantum.o: CFLAGS += -I$(LIBQUANTUM)
 $(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OBJ_DIR)/config.o: ../qpx-platform/c/config.c | $(OBJ_DIR)
+$(OBJ_DIR)/config.o: $(C_GENERIC)/config.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/qpx-qsim-libquantum: $(COMMON) $(OBJ_DIR)/model-libquantum.o $(LIBQUANTUM)/libquantum.a

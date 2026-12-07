@@ -11,8 +11,9 @@ endif
 endif
 
 OBJ_DIR := $(BUILD_DIR)/obj
+C_GENERIC := ../qpx-platform/c
 
-CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I../qpx-abi -I../qpx-platform/c -I$(GEN_C) \
+CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I../qpx-abi -I$(C_GENERIC) -I$(GEN_C) \
           -MMD -MP
 
 .PHONY: all test clean
