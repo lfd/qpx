@@ -276,7 +276,7 @@ Two qubits of unit 0, q0 on `u0.ch0` and q1 on `u0.ch1`. The demo
 `fanout.qas` covers the same mechanism.
 
 ```
-.unit 0
+.unit 0 qpx-ee
     0   pulse 0 1           # I1: x180 q0, u0.ch0
     0   pulse 1 1           # I2: x180 q1, u0.ch1
     12  pulse 0 0           # I3: x90 q0
@@ -286,6 +286,7 @@ Two qubits of unit 0, q0 on `u0.ch0` and q1 on `u0.ch1`. The demo
 
 .meta
 UNIT_MASK = u0
+.end
 ```
 
 The Δ of I3 counts from the schedule point of I2, an instruction on the
@@ -320,7 +321,7 @@ of the pair is `u0.ch3`, so unit 0 plays the `cz` and unit 1 plays both H
 of the target. The demo `ghz.qgs` covers the same mechanism.
 
 ```
-.unit 0
+.unit 0 qpx-ee
     0   rz 1 16384          # h q1, u0.ch1
     1   pulse 1 0
     1   rz 1 16384
@@ -329,8 +330,9 @@ of the target. The demo `ghz.qgs` covers the same mechanism.
 
 .meta
 UNIT_MASK = u0 | u1
+.end
 
-.unit 1
+.unit 1 qpx-ee
     0   rz 1 16384          # h q2, u1.ch1
     1   pulse 1 0
     1   rz 1 16384
@@ -341,6 +343,7 @@ UNIT_MASK = u0 | u1
 
 .meta
 UNIT_MASK = u0 | u1
+.end
 ```
 
 | tick    | unit 0                 | unit 1                  |
@@ -361,7 +364,7 @@ Measure q0 on unit 0 and flip it if it reads 1. The feedline of unit 0 is
 `readback-0.qas` covers the same mechanism.
 
 ```
-.unit 0
+.unit 0 qpx-ee
     0   pulse 6 1           # probe q0: tone 0 of the feedline
     0   pulse 7 1           # capture q0
     104 readback 7 0 l0     # tone 0 into l0, past d_ro
@@ -370,6 +373,7 @@ Measure q0 on unit 0 and flip it if it reads 1. The feedline of unit 0 is
 
 .meta
 UNIT_MASK = u0
+.end
 ```
 
 | tick | event                                         |
@@ -393,7 +397,7 @@ predicates the pulse on the local bit. The demo `selector.qas` covers the
 read of a selected segment.
 
 ```
-.unit 0
+.unit 0 qpx-ee
     0   pulse 6 1           # probe q0
     0   pulse 7 1           # capture q0
     104 readback 7 0 l0
@@ -402,8 +406,9 @@ read of a selected segment.
 
 .meta
 UNIT_MASK = u0 | u1
+.end
 
-.unit 1
+.unit 1 qpx-ee
     0   sel 0               # gN names the segment of unit 0
     204 nop
     8   mov l0 g0           # the committed bit into a local bit
@@ -412,6 +417,7 @@ UNIT_MASK = u0 | u1
 
 .meta
 UNIT_MASK = u0 | u1
+.end
 ```
 
 | tick | unit 0                         | unit 1                          |
@@ -435,7 +441,7 @@ independent of the distance between the two units, and the program of unit
 `ghz.qgs` is the same circuit over seven qubits.
 
 ```
-.unit 0
+.unit 0 qpx-ee
     0   rz 1 16384          # h q1, u0.ch1
     1   pulse 1 0
     1   rz 1 16384
@@ -444,8 +450,9 @@ independent of the distance between the two units, and the program of unit
 
 .meta
 UNIT_MASK = u0 | u1 | u2
+.end
 
-.unit 1
+.unit 1 qpx-ee
     20  rz 1 16384          # h q2, u1.ch1
     1   pulse 1 0
     1   rz 1 16384
@@ -457,8 +464,9 @@ UNIT_MASK = u0 | u1 | u2
 
 .meta
 UNIT_MASK = u0 | u1 | u2
+.end
 
-.unit 2
+.unit 2 qpx-ee
     80  rz 1 16384          # h q3, u2.ch1
     1   pulse 1 0
     1   rz 1 16384
@@ -469,6 +477,7 @@ UNIT_MASK = u0 | u1 | u2
 
 .meta
 UNIT_MASK = u0 | u1 | u2
+.end
 ```
 
 | tick      | unit 0           | unit 1           | unit 2           |
@@ -495,7 +504,7 @@ branch on the same bit at the same tick ([SYNC.md](SYNC.md)). The demos
 bit.
 
 ```
-.unit 0
+.unit 0 qpx-ee
 loop:
     8   pulse 0 0           # x90 q0
     10  pulse 6 1           # probe q0
@@ -508,8 +517,9 @@ loop:
 
 .meta
 UNIT_MASK = u0 | u1
+.end
 
-.unit 1
+.unit 1 qpx-ee
     0   sel 0
 loop:
     123 nop
@@ -519,6 +529,7 @@ loop:
 
 .meta
 UNIT_MASK = u0 | u1
+.end
 ```
 
 One iteration has 250 ticks. With *b* = 250 · *i* the start of iteration

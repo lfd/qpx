@@ -3,7 +3,7 @@
 # cx = h(t) cz h(t); h = Z(90) X90 Z(90). The units exchange no bit.
 # The host joins the result streams: 0000000 and 1111111 at half each.
 
-.unit 0
+.unit 0 qpx-ee
     0   rz    q0.xy deg 90    # h q0
     1   pulse q0.xy x90
     1   rz    q0.xy deg 90
@@ -23,8 +23,9 @@
 
 .unittest
 STOP_PC = __halt
+.end
 
-.unit 1
+.unit 1 qpx-ee
     80  rz    q2.xy deg 90    # cx q1,q2: h q2
     1   pulse q2.xy x90
     1   rz    q2.xy deg 90
@@ -46,8 +47,9 @@ STOP_PC = __halt
 
 .unittest
 STOP_PC = __halt
+.end
 
-.unit 2
+.unit 2 qpx-ee
     100 nop                   # idle until the chain reaches q3
     40  rz    q3.xy deg 90    # cx q2,q3: h q3
     1   pulse q3.xy x90
@@ -78,3 +80,4 @@ STOP_PC = __halt
 
 .unittest
 STOP_PC = __halt
+.end

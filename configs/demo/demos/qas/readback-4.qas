@@ -3,7 +3,7 @@
 # PULSES = 3 holds when the tone reads 1, as with qpx-qsim-fixed; any other
 # model answers what q0 holds.
 
-.unit 0
+.unit 0 qpx-ee
 0    pulse 7 1          # one arm, tone 0
 200  nop                # d_ro, with room to spare
 8    readback 7 0 l4
@@ -24,3 +24,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 3
 CYCLES  = 234
+.end

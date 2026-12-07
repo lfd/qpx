@@ -3,7 +3,7 @@
 # and the pulsez plays on channel 0; with l1 raised between insertion and
 # fire the pulsenz plays on channel 1.
 
-.unit 0
+.unit 0 qpx-ee
    30 nop
    30 pulsez  l1 0 1
     0 pulsenz l1 1 1
@@ -17,3 +17,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 1
 CYCLES  = 80
+.end

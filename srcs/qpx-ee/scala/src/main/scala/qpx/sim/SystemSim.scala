@@ -85,18 +85,16 @@ object SystemSim {
       locally {
         val phase = "R1"
         quiesce()
-        val writer = Asm.assemble(
-          """.unit 0
+        val writer = Asm.assemble(Asm.unitBlock(0, """
             |30 set g0
             |4  halt
-            |""".stripMargin)
-        val reader = Asm.assemble(
-          """.unit 1
+            |""".stripMargin))
+        val reader = Asm.assemble(Asm.unitBlock(1, """
             |   sel 0
             |spin:
             |4  brz g0 spin
             |4  halt
-            |""".stripMargin)
+            |""".stripMargin))
         loadProgram(0, writer.words)
         loadProgram(1, reader.words)
         val t0 = now + 30

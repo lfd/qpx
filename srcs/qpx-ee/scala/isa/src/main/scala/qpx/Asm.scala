@@ -413,6 +413,10 @@ object Asm {
     Parsed(blocks.toSeq, decs.toSeq)
   }
 
+  // A unit's text as the block a source holds it in.
+  def unitBlock(unit : Int, body : String) : String =
+    s".unit $unit ${Qab.machine}\n${body.stripPrefix("\n").stripSuffix("\n")}\n.end\n"
+
   def assemble(src : String) : Assembled = {
     val parsed = parse(src)
     val blocks = parsed.blocks
@@ -626,9 +630,9 @@ object Asm {
 
     // A unit the source leaves out gets a lone halt.
     val idle = (0 until machine.layout.units).filterNot(blocks.map(_.unit).toSet)
-    emit(src, blocks, mask, epilogues) + idle.map(u =>
-      s"\n\n.unit $u ${Qab.machine}\n    halt            # idle board: defined to halt\n" +
-      s".meta\nUNIT_MASK = $mask\n.end").mkString
+    emit(src, blocks, mask, epilogues) + idle.map(u => "\n\n" + unitBlock(u,
+      s"    halt            # idle board: defined to halt\n" +
+      s".meta\nUNIT_MASK = $mask")).mkString
   }
 
   // Residues mod P of the fall-through end and of each shalt; None if paths disagree.
@@ -1354,11 +1358,10 @@ object Asm {
         val container = Qab.read(Files.readAllBytes(Paths.get(c.in)))
         val decs = container.decoders.map(d =>
           s".decoder ${d.segment} ${d.model}\n${d.text}\n.end")
-        println((decs ++ container.units.map { u =>
-          s".unit ${u.unit} ${Qab.machine}\n" +
-          disasm(u.words, u.symbols, u.unittest, u.meta, u.profiles,
-                 u.results, u.waves, c.numbered) + "\n.end"
-        }).mkString("\n\n"))
+        println((decs ++ container.units.map(u =>
+          unitBlock(u.unit, disasm(u.words, u.symbols, u.unittest, u.meta,
+                    u.profiles, u.results, u.waves, c.numbered))
+            .stripSuffix("\n"))).mkString("\n\n"))
       case None =>
         sys.exit(2)
     }

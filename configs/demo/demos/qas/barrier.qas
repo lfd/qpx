@@ -3,7 +3,7 @@
 # Unit 1 arrives 60 ticks late; the spin period is 20 and D_pub = 100, so
 # both units leave on one tick: CYCLES = 290 on both.
 
-.unit 0
+.unit 0 qpx-ee
     10 pulse 0 1          # the unit's work, here one pulse
     2  set gs             # arrive: the write is the publish
     2  sel all
@@ -22,8 +22,9 @@ UNIT_MASK = u0 | u1
 STOP_PC = done
 PULSES  = 1
 CYCLES  = 290
+.end
 
-.unit 1
+.unit 1 qpx-ee
     70 pulse 0 1          # 60 late, same residue mod 20
     2  set gs
     2  sel all
@@ -42,9 +43,11 @@ UNIT_MASK = u0 | u1
 STOP_PC = done
 PULSES  = 1
 CYCLES  = 290
+.end
 
-.unit 2
+.unit 2 qpx-ee
     halt                  # idle unit, outside the mask
 
 .meta
 UNIT_MASK = u0 | u1
+.end

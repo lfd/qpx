@@ -463,18 +463,19 @@ the whole source has no line number.
 A conditional halt and a conditional pulse:
 
 ```
-.unit 0
+.unit 0 qpx-ee
     100 pulse 2 3
     5   haltnz l2          # stop iff l2 == 1
     0   pulsenz l3 1 2     # plays iff l3 == 1 at fire time
     10  halt
+.end
 ```
 
 Global bits: a publish, a remote bit staged for a pulse predicate, and a wait
 on the flags of two units. The executing unit is unit 0.
 
 ```
-.unit 0
+.unit 0 qpx-ee
     set g0              # own segment: the write is the publish
     4  sel 3
     0  mov l7 g5        # unit 3's committed g5 into l7
@@ -486,4 +487,5 @@ waitb:
     16 sel 1
     0  brz g0 waitb     # until unit 1's flag has committed
     20 halt
+.end
 ```

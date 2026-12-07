@@ -2,7 +2,7 @@
 # targets. l1 is set, so the first two fall through and the third is taken;
 # the run stops at `right`. The deltas carry the lead-in after a branch.
 
-.unit 0
+.unit 0 qpx-ee
     set l1
     4  brnz l0 wrong    # l0 == 0: not taken
     4  brz  l1 wrong    # l1 == 1: not taken
@@ -20,3 +20,4 @@ UNIT_MASK = u0
 STOP_PC = right
 PULSES  = 0
 CYCLES  = 16
+.end

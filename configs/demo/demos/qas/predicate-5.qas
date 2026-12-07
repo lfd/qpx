@@ -1,7 +1,7 @@
 # Nothing plays: three pulses dispatched, every one suppressed. The engine
 # must still reach `done` and account for the full schedule.
 
-.unit 0
+.unit 0 qpx-ee
     5 pulsenz l1 0 1
     5 pulsenz l1 1 1
     5 pulsenz l1 2 1
@@ -15,3 +15,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 0
 CYCLES  = 20
+.end

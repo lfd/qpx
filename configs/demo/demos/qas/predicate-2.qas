@@ -2,7 +2,7 @@
 # point and read two bits at two polarities: l1 is set by the first
 # instruction, l2 is never written. Two pulses play, two are suppressed.
 
-.unit 0
+.unit 0 qpx-ee
     0 set l1
    10 pulsez  l2 0 1     # l2 == 0: plays
     0 pulsenz l1 1 1     # l1 == 1: plays
@@ -18,3 +18,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 2
 CYCLES  = 20
+.end

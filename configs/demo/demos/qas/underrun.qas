@@ -2,10 +2,11 @@
 # behind its target and raises the underrun fault. Armed with the usual
 # lead it is one pulse and a halt.
 
-.unit 0
+.unit 0 qpx-ee
 pulse 1 1
 done:
 halt
 
 .meta
 UNIT_MASK = u0
+.end

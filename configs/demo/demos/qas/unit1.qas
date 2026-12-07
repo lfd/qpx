@@ -2,7 +2,7 @@
 # any other unit refuses it; a unit takes its identity from the descriptor
 # in its SDRAM.
 
-.unit 1
+.unit 1 qpx-ee
     5  pulse 0 1
 done:
     5  halt
@@ -14,3 +14,4 @@ UNIT_MASK = u1
 STOP_PC = done
 PULSES  = 1
 CYCLES  = 10
+.end

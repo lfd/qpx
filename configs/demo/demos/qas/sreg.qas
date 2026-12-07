@@ -2,7 +2,7 @@
 # segment (the write is the publish), a spin until the local view holds it
 # and two pulses on one tick. The shot commits l3 alone, 0x8.
 
-.unit 0
+.unit 0 qpx-ee
 start:
     0 set l3
     4  setnz l3 g0     # l3 is set; publish, readable D_pub later
@@ -21,3 +21,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 2
 CYCLES  = 109
+.end

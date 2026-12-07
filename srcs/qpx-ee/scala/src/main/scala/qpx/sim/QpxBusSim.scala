@@ -67,14 +67,13 @@ object QpxBusSim {
         "the window's last word is not neutral")
 
       // Load four pulses and a halt over the bus; word i goes to PROG_BASE + i*4.
-      val prog = Asm.assemble(
-        """.unit 0
+      val prog = Asm.assemble(Asm.unitBlock(0, """
           |5  pulse 1 1
           |0  pulse 2 2
           |1  pulse 3 3
           |1  pulse 0 4
           |10 halt
-          |""".stripMargin).words
+          |""".stripMargin)).words
       for ((w, i) <- prog.zipWithIndex) wr(PROG_BASE + i * 4, w)
 
       def snapshot() : Unit = {
@@ -147,15 +146,14 @@ object QpxBusSim {
       dut.io.qpx_t0 #= false
       dut.qpxCd.waitSampling(10)
       val shots = 5
-      val batch = Asm.assemble(
-        """.unit 0
+      val batch = Asm.assemble(Asm.unitBlock(0, """
           |loop:
           |20 nop
           |8  set l0
           |8  set l2
           |8  shot loop
           |8  halt
-          |""".stripMargin).words
+          |""".stripMargin)).words
       for ((w, i) <- batch.zipWithIndex) wr(PROG_BASE + i * 4, w)
       wr(R_SHOT_COUNT, shots)
       snapshot()

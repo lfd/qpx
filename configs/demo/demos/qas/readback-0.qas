@@ -3,7 +3,7 @@
 # PULSES = 4 holds when both tones read 1, as with qpx-qsim-fixed; any other
 # model answers what q0 and q1 hold.
 
-.unit 0
+.unit 0 qpx-ee
 start:
 0    pulse 6 1          # ro_out: play the tone comb
 8    pulse 7 3          # ro_in:  arm both tones, 3 is the tone mask
@@ -28,3 +28,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 4
 CYCLES  = 246
+.end

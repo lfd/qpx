@@ -3,7 +3,7 @@
 # H = Z(pi/2) X90 Z(pi/2); CX = H(d0) CZ H(d0).
 # Results: a0 -> l1, d0 -> l2; 00 and 11 at half each.
 
-.unit 0
+.unit 0 qpx-ee
     0   rz    a0.xy rad PI/2   # H a0
     1   pulse a0.xy x90
     1   rz    a0.xy rad PI/2
@@ -21,3 +21,4 @@
 
 .unittest
 STOP_PC = __halt
+.end

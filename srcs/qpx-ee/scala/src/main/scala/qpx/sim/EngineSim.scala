@@ -238,12 +238,11 @@ object EngineSim {
       runPhase("G", Demos.assembled("sreg"))
 
       // H: a global write under a foreign selector faults WRDENIED.
-      runPhase("H", Asm.assemble(
-        """.unit 0
+      runPhase("H", Asm.assemble(Asm.unitBlock(0, """
           |   sel 1
           |4  set g0
           |4  halt
-          |""".stripMargin),
+          |""".stripMargin)),
         expectFault = Some(DispatchFault.WRDENIED), stopAt = Some(1))
 
       // I: branch semantics, decided by where the engine stops.
@@ -328,29 +327,26 @@ object EngineSim {
                expectFault = Some(DispatchFault.NOTREADY))
 
       // X: the virtual-Z bracket: the pulse between the two rz fires at the mid-frame, the next at the full frame.
-      runPhase("X", Asm.assemble(
-        """.unit 0
+      runPhase("X", Asm.assemble(Asm.unitBlock(0, """
           |10 rz 0 128
           |1  pulse 0 5
           |1  rz 0 128
           |1  pulse 0 6
           |10 halt
-          |""".stripMargin))
+          |""".stripMargin)))
 
       // Y: rz on a flux channel (ch2 has no phase frame) is BADOPCODE.
-      runPhase("Y", Asm.assemble(
-        """.unit 0
+      runPhase("Y", Asm.assemble(Asm.unitBlock(0, """
           |10 rz 2 128
           |10 halt
-          |""".stripMargin),
+          |""".stripMargin)),
         expectFault = Some(DispatchFault.BADOPCODE), stopAt = Some(0))
 
       // Z: a Bell state with H spelled out as Z X90 Z, unit 0's part of the lowered program.
       runPhase("Z", Demos.assembled("bell").unit(0))
 
       // AA: the shot loop: locals and frames clear at each boundary, so all three shots commit 0x2.
-      runPhase("AA", Asm.assemble(
-        """.unit 0
+      runPhase("AA", Asm.assemble(Asm.unitBlock(0, """
           |loop:
           |20 nop
           |4  rz 0 1000
@@ -359,11 +355,10 @@ object EngineSim {
           |8  set l1
           |8  shot loop
           |8  halt
-          |""".stripMargin), shots = 3)
+          |""".stripMargin)), shots = 3)
 
       // AB: mov and xor; reaching `pass` also proves that mov writes unconditionally.
-      runPhase("AB", Asm.assemble(
-        """.unit 0
+      runPhase("AB", Asm.assemble(Asm.unitBlock(0, """
           |8  set   l1
           |8  mov   l2 l1
           |8  movn  l3 l1
@@ -383,37 +378,34 @@ object EngineSim {
           |
           |.unittest
           |STOP_PC = pass
-          |""".stripMargin))
+          |""".stripMargin)))
 
       // AC: the predicated frame advance: with l1 set, rznz advances ch0's frame by 64/512 turn, rzz does not.
-      runPhase("AC", Asm.assemble(
-        """.unit 0
+      runPhase("AC", Asm.assemble(Asm.unitBlock(0, """
           |8  set l1
           |8  rznz l1 0 64
           |1  pulse 0 5
           |1  rzz l1 0 64
           |1  pulse 0 6
           |10 halt
-          |""".stripMargin))
+          |""".stripMargin)))
 
       // AD: rzz on a flux channel (ch2 has no phase frame) is BADOPCODE.
-      runPhase("AD", Asm.assemble(
-        """.unit 0
+      runPhase("AD", Asm.assemble(Asm.unitBlock(0, """
           |10 rzz l1 2 64
           |10 halt
-          |""".stripMargin),
+          |""".stripMargin)),
         expectFault = Some(DispatchFault.BADOPCODE), stopAt = Some(0))
 
       // AE: a pulse fired onto a busy channel faults BUSY; both pulses leave.
       locally {
         val phase = "AE"
         quiesce()
-        loadProgram(0, Asm.assemble(
-          """.unit 0
+        loadProgram(0, Asm.assemble(Asm.unitBlock(0, """
             |8  pulse 0 1
             |2  pulse 0 2
             |10 halt
-            |""".stripMargin).words)
+            |""".stripMargin)).words)
         arm(now + 30)
         fork {
           while (!dut.io.fire(0)(0).valid.toBoolean) dut.clockDomain.waitSampling()
@@ -435,12 +427,11 @@ object EngineSim {
       locally {
         val phase = "AF"
         quiesce()
-        loadProgram(0, Asm.assemble(
-          """.unit 0
+        loadProgram(0, Asm.assemble(Asm.unitBlock(0, """
             |8  pulse 0 1
             |2  rz 0 128
             |10 halt
-            |""".stripMargin).words)
+            |""".stripMargin)).words)
         arm(now + 30)
         fork {
           while (!dut.io.fire(0)(0).valid.toBoolean) dut.clockDomain.waitSampling()

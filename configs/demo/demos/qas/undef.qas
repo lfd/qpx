@@ -2,7 +2,7 @@
 # erased program memory reads as it) always raises BADOPCODE the moment
 # dispatch reaches it. The halt after it is never executed.
 
-.unit 0
+.unit 0 qpx-ee
 undef
 halt
 
@@ -12,3 +12,4 @@ UNIT_MASK = u0
 .unittest
 STOP_PC = 0
 FAULT   = badopcode
+.end

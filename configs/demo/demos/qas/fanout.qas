@@ -2,7 +2,7 @@
 # different channels (the same channel would assert); the nop advances time
 # with no action; two more fire later.
 
-.unit 0
+.unit 0 qpx-ee
 5   pulse 1 1
 0   pulse 2 2
 100 nop
@@ -18,3 +18,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 4
 CYCLES  = 116
+.end

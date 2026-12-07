@@ -14,8 +14,8 @@ object AsmSim extends App {
     checks += 1
   }
 
-  // Snippets get the .unit line a source file declares itself.
-  def asm(text : String) : qpx.Assembled = Asm.assemble(".unit 0\n" + text)
+  // Snippets get the .unit block a source file declares itself.
+  def asm(text : String) : qpx.Assembled = Asm.assemble(Asm.unitBlock(0, text))
 
   // 1) Every assemblable word round-trips through disasm; pulse predicates are local-only.
   val deltas = Seq(0, 1, 20, 100, Isa.deltaMax)
@@ -235,8 +235,8 @@ object AsmSim extends App {
 
   // 5d2) UNIT_MASK is one symbolic text key, re-emitted symbolically by the disassembler.
   val mProg2 = Asm.assemble(
-    ".unit 0\nhalt\n.meta\nUNIT_MASK = u0 | u2\n" +
-    ".unit 2\nnop\nhalt\n.meta\nUNIT_MASK = u0 | u2\n")
+    Asm.unitBlock(0, "halt\n.meta\nUNIT_MASK = u0 | u2") +
+    Asm.unitBlock(2, "nop\nhalt\n.meta\nUNIT_MASK = u0 | u2"))
   ok(mProg2.units.head.meta.flatMap(_.unitMask) == Some(BigInt(5)),
      "UNIT_MASK parses its unit expression")
   val mImg2 = Qab.read(Qab.write(mProg2.container)).unit(0).get
@@ -245,14 +245,15 @@ object AsmSim extends App {
   ok(Asm.disasm(mImg2.words, mImg2.symbols, mImg2.unittest, mImg2.meta)
        .contains("UNIT_MASK = u0 | u2"),
      "disasm re-emits the mask symbolically")
-  ok(Asm.assemble(".unit 0\nhalt\n.meta\nUNIT_MASK = u100\n")
+  ok(asm("halt\n.meta\nUNIT_MASK = u100")
        .only.meta.flatMap(_.unitMask) == Some(BigInt(1) << 100),
      "a lone unit may name foreign units, like sel")
   rejects(".meta\nUNIT_MASK = u70000", "a unit past the sel space")
   rejects(".meta\nUNIT_MASK = q0", "a mask term that is no unit")
   locally {
     val threw = try {
-      Asm.assemble(".unit 0\nhalt\n.meta\nUNIT_MASK = u5\n.unit 1\nhalt")
+      Asm.assemble(Asm.unitBlock(0, "halt\n.meta\nUNIT_MASK = u5") +
+                   Asm.unitBlock(1, "halt"))
       false
     } catch { case _ : AsmError => true }
     ok(threw, "rejects a mask unit outside a multi-unit container")
@@ -302,7 +303,7 @@ object AsmSim extends App {
   locally {
     val m = qpx.Machine.read(SimUtil.bundle.resolve("system.toml").toString)
     def lowers(src : String) : Boolean =
-      try { Asm.lower(".unit 0\n" + src, m); true }
+      try { Asm.lower(Asm.unitBlock(0, src), m); true }
       catch { case _ : AsmError => false }
     ok(lowers("104 readback q0 l1 result\n1 readback q1 l2 result\n"),
        "distinct result declarations lower")
@@ -316,7 +317,7 @@ object AsmSim extends App {
        "rejects result on a readback that names no qubit")
 
     // A .qgs delta the instruction's field cannot hold spills onto a nop; the assembler rejects it.
-    def lowered(src : String) : String = Asm.lower(".unit 0\n" + src, m)
+    def lowered(src : String) : String = Asm.lower(Asm.unitBlock(0, src), m)
     def hasLine(text : String, toks : String*) : Boolean =
       text.split("\n").exists(_.trim.split("\\s+").toSeq == toks)
     ok(lowered("200 pulse 0 1\n").contains("200  nop"),
@@ -371,7 +372,7 @@ object AsmSim extends App {
   rejects("selnz l1 2", "a predicated sel", "unknown mnemonic 'selnz'")
   rejects("undef 1", "undef takes no operands",
           "undef takes 0 operand(s), got 1")
-  rejects(".unit 0\nhalt", "a second .unit with the same id",
+  rejects(".end\n.unit 0 qpx-ee\nhalt", "a second .unit with the same id",
           "duplicate .unit 0")
   rejects(".unit", "a .unit with no id", ".unit takes a unit id and a machine")
   rejects(".unit 1 qpx-xx", "a .unit for another machine",
@@ -392,13 +393,15 @@ object AsmSim extends App {
     ok(threw, s"rejects $what")
   }
   rejectsRaw("halt", "a source with no .unit block")
-  rejectsRaw(".unittest\nPULSES = 1\n.unit 0\nhalt", "a section before the first .unit")
+  rejectsRaw(".unittest\nPULSES = 1\n" + Asm.unitBlock(0, "halt"),
+             "a section before the first .unit")
   // A sel naming no unit of the program warns: a participant may run no program.
-  ok(Asm.assemble(".unit 0\nsel 1\nhalt\n.unit 2\nhalt").container.units.size == 2,
+  ok(Asm.assemble(Asm.unitBlock(0, "sel 1\nhalt") + Asm.unitBlock(2, "halt"))
+       .container.units.size == 2,
      "sel naming no lane of the system assembles, with a warning")
-  ok(Asm.assemble(".unit 0\nsel 7\nhalt").units.size == 1,
+  ok(asm("sel 7\nhalt").units.size == 1,
      "a lone unit may select a unit outside this program")
-  val system = Asm.assemble(".unit 0\nhalt\n.unit 3\nnop\nhalt")
+  val system = Asm.assemble(Asm.unitBlock(0, "halt") + Asm.unitBlock(3, "nop\nhalt"))
   ok(system.units.map(_.unit) == Seq(0, 3), "units keep their declared ids")
   ok(system.units.map(_.words.size) == Seq(1, 2), "each unit assembles its own code")
 

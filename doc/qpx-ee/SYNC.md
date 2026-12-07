@@ -262,7 +262,7 @@ the unit's herald and `g0` its published done flag. An H is
 region B 220:
 
 ```
-.unit 0
+.unit 0 qpx-ee
 aloop:
     8   rz    q1.xy deg 90       # h q1, bundled with cx's first h on q0
     0   rz    q0.xy deg 90
@@ -290,8 +290,9 @@ waitb:
     0   pulse q0.xy echo
     12  brz g0 waitb         # B's flag
     8   pulse q1.q2 cz       # the join: the boundary coupler, u0.ch3
+.end
 
-.unit 1
+.unit 1 qpx-ee
 bloop:
     8   rz    q6.xy deg 90       # h q6, bundled with cx's first h on q2
     0   rz    q2.xy deg 90
@@ -320,6 +321,7 @@ waitb:
     0   pulse q2.xy echo
     12  brz g0 waitb
     8   pulse 3 1            # join cz(q1,q2): the far side waits
+.end
 ```
 
 The wait blocks are textually identical on both units, each unit's own

@@ -1,7 +1,7 @@
 # Conditional halt. haltnz stops only if l2 is set; while l2 is clear it falls
 # through, plays a pulse, and stops at the unconditional halt.
 
-.unit 0
+.unit 0 qpx-ee
 5 haltnz l2
 5 pulse 3 7
 done:
@@ -14,3 +14,4 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 1
 CYCLES  = 15
+.end

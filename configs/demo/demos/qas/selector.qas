@@ -3,7 +3,7 @@
 # under `sel 0` (1). The run stops at `done` with one pulse; a stop at
 # `wrong` means a read ignored the selector. Units 1 and 2 idle.
 
-.unit 0
+.unit 0 qpx-ee
     set g0
 wait:
     8  brz g0 wait      # until the local view holds the write
@@ -24,15 +24,18 @@ UNIT_MASK = u0
 STOP_PC = done
 PULSES  = 1
 CYCLES  = 128
+.end
 
-.unit 1
+.unit 1 qpx-ee
     halt                # idle unit, outside the mask
 
 .meta
 UNIT_MASK = u0
+.end
 
-.unit 2
+.unit 2 qpx-ee
     halt                # idle unit, outside the mask
 
 .meta
 UNIT_MASK = u0
+.end

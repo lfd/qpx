@@ -3,7 +3,7 @@
 # CX = H(q1) CZ H(q1) on the coupler.
 # Results: q0 -> l1, q1 -> l2; 00 and 11 at half each.
 
-.unit 0
+.unit 0 qpx-ee
     0   rz    q0.xy rad PI/2   # H q0
     1   pulse q0.xy x90
     1   rz    q0.xy rad PI/2
@@ -24,3 +24,4 @@
 .unittest
 STOP_PC = __halt
 CYCLES  = 336
+.end
