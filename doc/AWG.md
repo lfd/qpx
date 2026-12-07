@@ -36,14 +36,14 @@ components. The engine side is described in
 | `sim_ro_out` | 2  | `tones` | readout drive of one feedline            | no          |
 | `sim_ro_in`  | 3  | `tones` | capture end of one feedline              | no          |
 
-The declarations are `Slot.scala` (`srcs/qpx-platform/slot`). `tones` is the
+The declarations are `Slot.scala` (`srcs/qpx-platform/scala/slot`). `tones` is the
 number of resonators of the feedline and is accepted from 1 to 16. The ids
 are an ABI: `qpx-gen cheaders` emits them as `enum qpx_slot_type` in
 `qpx_slots.h`. All four types are simulation components.
 
 ## The channel port
 
-The normative form of the interface is Scala, in `srcs/qpx-platform`. The
+The normative form of the interface is Scala, in `srcs/qpx-platform/scala`. The
 project `slot` holds the slot declarations and has no hardware dependency,
 so the assembler and the configuration reader use it. The project `hw` holds
 the channel port and the simulation components (`Backend.scala`). Per

@@ -3,7 +3,7 @@
 The QPX Assembled Binary (QAB, `.qab`) is the container that transports a
 program from the assembler to the loader. It is ELF-like: a sequence of typed
 sections, called chunks in the code, with the code, the symbols and the tables
-of a program. Its definition is `Container.scala` (`srcs/qpx-platform/qab`),
+of a program. Its definition is `Container.scala` (`srcs/qpx-platform/scala/qab`),
 and the C reader is `qab.c` (`srcs/qpx-platform/c`).
 
 | term    | meaning                                                             |

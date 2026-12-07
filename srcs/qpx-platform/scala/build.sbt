@@ -3,8 +3,8 @@
 // the copy VexiiRiscv pins as a submodule.
 
 val spinalVersion = "dev"
-val spinalHdlPath = sys.env.getOrElse("SPINALHDL_PATH", "../vexiiriscv/ext/SpinalHDL")
-val qpxBuildDir   = sys.env.getOrElse("QPX_BUILD_DIR", "../../build/qpx")
+val spinalHdlPath = sys.env.getOrElse("SPINALHDL_PATH", "../../vexiiriscv/ext/SpinalHDL")
+val qpxBuildDir   = sys.env.getOrElse("QPX_BUILD_DIR", "../../../build/qpx")
 
 // The Scala version SpinalHDL builds itself with, read from its version.conf.
 val spinalScalaVersion = {

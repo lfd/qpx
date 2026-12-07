@@ -86,7 +86,7 @@ domain of the control processor. Its interface consists of:
 - A Wishbone slave and an interrupt line in the sys domain, the window of
   the control processor ([MMIO.md](MMIO.md)).
 - The channels: one backend per channel behind the AWG backend interface
-  ([../AWG.md](../AWG.md), `srcs/qpx-platform`). The engine translates a
+  ([../AWG.md](../AWG.md), `srcs/qpx-platform/scala`). The engine translates a
   fired event into the form of that interface, a play of a profile index
   or an advance of the phase frame, and raises the busy fault when a pulse
   fires on a channel whose `busy` line is raised ([ISA.md](ISA.md)).
