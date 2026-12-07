@@ -224,7 +224,7 @@ Quantum model
 
 | command       | what it does                                                |
 |---------------|-------------------------------------------------------------|
-| `qpx asm`     | disassemble a `.qab` of any machine, its code as words      |
+| `qpx asm`     | a `.qab` of any machine to text and back, code as words     |
 | `qpx gen`     | the platform's C headers and Python module                  |
 | `qpx-ee asm`  | assemble, disassemble, lower a `.qgs` against a machine     |
 | `qpx-ee gen`  | the engine Verilog, its C headers and Python module, a dts  |

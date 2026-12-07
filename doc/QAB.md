@@ -126,7 +126,8 @@ does not know.
 
 `qpx asm disasm` prints a container of any machine as source text in the
 block structure every machine's assembler shares
-(`srcs/qpx-platform/scala/asm`):
+(`srcs/qpx-platform/scala/asm`), and `qpx asm assemble` writes the container
+back:
 
 ```
 .unittest
