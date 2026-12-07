@@ -1,15 +1,15 @@
 include ../../variables.mak
 include $(SRC_DIR)/modules/rules.mak
 
-ifeq ($(QPX_GEN_INC),)
-$(error QPX_GEN_INC is unset; the qpx Makefile exports it)
+ifeq ($(GEN_C),)
+$(error GEN_C is unset; the qpx Makefile exports it)
 endif
 
 # One QCP server and one QAB reader for qpxd and the sim modules alike.
 QCP_DIR    := $(EXTRA_MOD_SRC_DIR)/../qcp-generic
 COMMON_DIR := $(EXTRA_MOD_SRC_DIR)/../qpx-platform/c
 DEC_DIR    := $(EXTRA_MOD_SRC_DIR)/decoder
-CFLAGS += -I$(EXTRA_MOD_SRC_DIR) -I$(QCP_DIR) -I$(QPX_GEN_INC) \
+CFLAGS += -I$(EXTRA_MOD_SRC_DIR) -I$(QCP_DIR) -I$(GEN_C) \
           -I$(COMMON_DIR) -I$(DEC_DIR) \
           -Wextra -Wmissing-prototypes -Wunused-macros
 
@@ -29,7 +29,7 @@ decoder.o lookup.o unionfind.o map.o qcp_server.o qab.o config.o:
 	$(CC) -c $(CFLAGS) -I$(SRC_DIR) -o $@ $<
 
 $(OBJS): $(wildcard $(EXTRA_MOD_SRC_DIR)/*.h $(DEC_DIR)/*.h $(QCP_DIR)/*.h \
-                    $(COMMON_DIR)/*.h $(QPX_GEN_INC)/*.h)
+                    $(COMMON_DIR)/*.h $(GEN_C)/*.h)
 
 # rules.mak links $< alone; this one is several objects.
 qpx-vsim.so: $(OBJS)

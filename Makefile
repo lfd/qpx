@@ -58,13 +58,15 @@ QPX_DTS  := $(QPX_DIR)/qpx.dtsi
 QPX_GEN := $(QPX_DIR)/stage/bin/qpx-gen
 QPX_STAMP := $(QPX_DIR)/.staged
 
+GEN_DIR := $(BUILD_DIR)/generated
+
 # LiteX runs the sim modules' make, which takes the path from the environment.
-export QPX_GEN_INC := $(abspath $(QPX_DIR)/generated)
+export GEN_C := $(abspath $(GEN_DIR)/c)
 
 # qpx-gen rewrites only outputs whose content changed, so stamps carry the mtime.
 QPX_DTS_STAMP := $(QPX_DIR)/.dts
-QPX_HDR_STAMP := $(QPX_DIR)/.cheaders
-QPX_PY_STAMP := $(QPX_DIR)/.python
+QPX_HDR_STAMP := $(GEN_C)/.cheaders
+QPX_PY_STAMP := $(GEN_DIR)/python/.python
 
 QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 
@@ -154,7 +156,7 @@ zephyr: $(ZEPHYR_OVERLAY) $(QPX_HDR_STAMP) $(ZEPHYR_WS)/.west/config $(ZEPHYR_RE
 	  -- -DBOARD_ROOT=$(abspath $(ZEPHYR_ROOT)) \
 	  -DDTS_ROOT=$(abspath $(ZEPHYR_ROOT)) \
 	  -DDTC_OVERLAY_FILE=$(abspath $(ZEPHYR_OVERLAY)) \
-	  -DQPX_GENERATED=$(abspath $(QPX_GEN_INC))
+	  -DQPX_GENERATED=$(GEN_C)
 
 TFTP_DIR := $(SIM_DIR)/tftp
 
@@ -168,7 +170,7 @@ descriptors: tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
 	  --out-dir $(SIM_DIR)
 
 $(QPX_PY_STAMP): $(QPX_STAMP)
-	@$(QPX_GEN) python -o $(QPX_DIR)/python/
+	@$(QPX_GEN) python -o $(GEN_DIR)/python/
 	@touch $@
 
 qpx: $(QPX_STAMP) $(QPX_PY_STAMP)
@@ -248,7 +250,7 @@ $(CSR_JSON): Makefile $(SIM_SCRIPT) $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) 
 	$(SIM_CMD) --no-compile
 
 $(QPX_HDR_STAMP): $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) $(QPX_STAMP)
-	@$(QPX_GEN) cheaders --system $(QPX_SYSTEM) -o $(QPX_GEN_INC)
+	@$(QPX_GEN) cheaders --system $(QPX_SYSTEM) -o $(GEN_C)
 	@touch $@
 
 setup:

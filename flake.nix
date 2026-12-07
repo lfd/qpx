@@ -151,7 +151,7 @@
             export VEXIIRISCV_ROOT="$QPX_ROOT/srcs/vexiiriscv"
 
             # The host-tool library, and the registries qpx-gen writes for it.
-            export PYTHONPATH="$QPX_ROOT/srcs/qpx-python:$QPX_ROOT/build/qpx/python''${PYTHONPATH:+:$PYTHONPATH}"
+            export PYTHONPATH="$QPX_ROOT/srcs/qpx-python:$QPX_ROOT/build/generated/python''${PYTHONPATH:+:$PYTHONPATH}"
 
             # Zephyr takes the bare-metal toolchain as a full path prefix.
             export ZEPHYR_TOOLCHAIN_VARIANT=cross-compile

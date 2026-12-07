@@ -3,16 +3,16 @@
 BUILD_DIR ?= $(abspath $(CURDIR)/../../build/qcp-generic)
 
 # The engine's codes, which qcp_util turns into the protocol's words.
-QPX_GEN_INC ?= $(abspath $(CURDIR)/../../build/qpx/generated)
+GEN_C ?= $(abspath $(CURDIR)/../../build/generated/c)
 ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
-ifeq ($(wildcard $(QPX_GEN_INC)/qpx_regs.h),)
-$(error no qpx_regs.h in $(QPX_GEN_INC); run make from the top first)
+ifeq ($(wildcard $(GEN_C)/qpx_regs.h),)
+$(error no qpx_regs.h in $(GEN_C); run make from the top first)
 endif
 endif
 
 OBJ_DIR := $(BUILD_DIR)/obj
 
-CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I../qpx-abi -I../qpx-platform/c -I$(QPX_GEN_INC) \
+CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I../qpx-abi -I../qpx-platform/c -I$(GEN_C) \
           -MMD -MP
 
 .PHONY: all test clean
