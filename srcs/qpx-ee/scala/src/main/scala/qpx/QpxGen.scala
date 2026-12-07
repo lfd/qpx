@@ -23,7 +23,7 @@ object QpxGen {
        |""".stripMargin
 
   def regsHeader : String =
-    new CHeader("QPX_REGS_H",
+    new CHeader("QPX_EE_REGS_H",
         "Generated from qpx.Qpx by qpx-gen. Do not edit.")
       .defines(Seq("QPX_MAGIC" -> f"0x${Qpx.MAGIC}%08x",
                    "QPX_UNIT_MASK_SIZE" -> f"0x${Qpx.UNIT_MASK_SIZE}%x",
@@ -39,7 +39,7 @@ object QpxGen {
       .enum("qpx_fault",  Qpx.faults.map   { case (n, v) => s"QPX_FAULT_$n" -> v })
       .result
 
-  // The slot type ids qpx_layout.h's per-channel table names.
+  // The slot type ids qpx_ee_layout.h's per-channel table names.
   def slotsHeader : String = {
     val byId = Slot.types.toSeq.sortBy(_._2.id)
     new CHeader("QPX_SLOTS_H",
@@ -52,9 +52,9 @@ object QpxGen {
       .result
   }
 
-  def qabHeader : String =
+  def qabFormatHeader : String =
     new CHeader("QPX_QAB_H",
-        "Generated from qpx.Qab by qpx-gen. Do not edit.")
+        "Generated from qpx.qab.Format by qpx-gen. Do not edit.")
       .raw("""/* Freestanding consumers define qab_word and qab_half (32- and
              | * 16-bit unsigned) before including this; everyone else gets
              | * the stdint names. */
@@ -66,18 +66,13 @@ object QpxGen {
       .defines(Seq(
         "QAB_MAGIC"       -> f"0x${Format.systemMagic}%08x",
         "QAB_UNIT_MAGIC"  -> f"0x${Format.unitMagic}%08x",
-        "QAB_MACHINE_LEN" -> Format.machineLen.toString,
-        "QAB_MACHINE"     -> s""""${Qab.machine}""""))
+        "QAB_MACHINE_LEN" -> Format.machineLen.toString))
       .enum("qab_system_chunk",
         Format.systemChunks.map { case (n, v) => s"QAB_SYS_$n" -> v })
       .enum("qab_section",
-        (Format.unitChunks ++ Qab.chunks).map { case (n, v) => s"QAB_SEC_$n" -> v })
+        Format.unitChunks.map { case (n, v) => s"QAB_SEC_$n" -> v })
       .enum("qab_ut_key",
         Format.utKeys.map { case (n, v) => s"QAB_UT_$n" -> v })
-      .enum("qab_meta_key",
-        Qab.metaKeys.map { case (n, v) => s"QAB_META_$n" -> v })
-      .enum("qab_profile_type",
-        Qab.profileTypes.map { case (n, v) => s"QAB_PT_${n.toUpperCase}" -> v })
       .raw("""/* A unit image opens with this, then chunks until its end. */
              |struct qab_unit_header {
              |	qab_word magic;
@@ -105,6 +100,19 @@ object QpxGen {
              |	qab_word key;
              |	qab_word value;
              |};""")
+      .result
+
+  def qabHeader : String =
+    new CHeader("QPX_EE_QAB_H",
+        "Generated from qpx.Qab by qpx-gen. Do not edit.")
+      .raw("#include \"qpx_qab.h\"")
+      .defines(Seq("QAB_MACHINE" -> s""""${Qab.machine}""""))
+      .enum("qab_ee_section",
+        Qab.chunks.map { case (n, v) => s"QAB_SEC_$n" -> v })
+      .enum("qab_meta_key",
+        Qab.metaKeys.map { case (n, v) => s"QAB_META_$n" -> v })
+      .enum("qab_profile_type",
+        Qab.profileTypes.map { case (n, v) => s"QAB_PT_${n.toUpperCase}" -> v })
       .raw("""/* PROFILES: a qab_word total_size, then per channel this header and
              | * `size` payload bytes - the records, dense and indexed by profile,
              | * in the device layout below. type (qab_profile_type) selects the
@@ -270,7 +278,7 @@ object QpxGen {
         :+ "};").mkString("\n")
     }
 
-    new CHeader("QPX_LAYOUT_H",
+    new CHeader("QPX_EE_LAYOUT_H",
         s"Generated from $path by qpx-gen. Do not edit.")
       .raw("/* The slot ids below name components from this registry. */\n" +
         "#include \"qpx_slots.h\"")
@@ -388,7 +396,7 @@ object QpxGen {
         .text("write one accelerator Verilog per variant of unit"),
       cmd("cheaders")
         .action((_, c) => c.copy(mode = "cheaders"))
-        .text("write qpx_regs.h, qpx_qab.h, qpx_slots.h and qpx_layout.h"),
+        .text("write qpx_ee_regs.h, qpx_qab.h, qpx_ee_qab.h, qpx_slots.h and qpx_ee_layout.h"),
       cmd("python")
         .action((_, c) => c.copy(mode = "python"))
         .text("write qpx_qab.py, the same registries for the host tools"),
@@ -469,10 +477,11 @@ object QpxGen {
     scopt.OParser.parse(cli, args, Cli()) match {
       case Some(c) if c.mode == "verilog"  => genVerilog(c)
       case Some(c) if c.mode == "cheaders" =>
-        genFiles(c, Seq("qpx_regs.h" -> regsHeader,
-                        "qpx_qab.h" -> qabHeader,
+        genFiles(c, Seq("qpx_ee_regs.h" -> regsHeader,
+                        "qpx_qab.h" -> qabFormatHeader,
+                        "qpx_ee_qab.h" -> qabHeader,
                         "qpx_slots.h" -> slotsHeader,
-                        "qpx_layout.h" -> layoutHeader(c.system.get)))
+                        "qpx_ee_layout.h" -> layoutHeader(c.system.get)))
       case Some(c) if c.mode == "python"   =>
         genFiles(c, Seq("qpx_qab.py" -> qabPy))
       case Some(c) if c.mode == "dts"      =>

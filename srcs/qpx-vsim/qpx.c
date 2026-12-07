@@ -14,7 +14,7 @@
 #include "qpxlog.h"
 
 #include "qpx.h"
-#include "qpx_regs.h"
+#include "qpx_ee_regs.h"
 
 static const struct qcp_op qpx_ops[] = {
 	QCP_OP("hold",    0, true, 0, qpx_hub_op_hold),

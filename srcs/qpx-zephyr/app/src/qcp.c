@@ -24,8 +24,8 @@
 #include <qab.h>
 #include <qcp_server.h>
 #include <qpx_ee_abi.h>
-#include <qpx_qab.h>
-#include <qpx_regs.h>
+#include <qpx_ee_qab.h>
+#include <qpx_ee_regs.h>
 
 #include "qpx.h"
 #include "qcpd.h"

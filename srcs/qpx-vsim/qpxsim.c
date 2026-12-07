@@ -5,7 +5,7 @@
  * the system. Outward it logs and replays each fire into the model; inward
  * it drives back the readout bits the engine does not discriminate itself:
  * a capture's fire is its arm, and D_ro later its results go valid. The
- * machine comes from qpx_layout.h, generated from the system the programs
+ * machine comes from qpx_ee_layout.h, generated from the system the programs
  * are lowered against.
  */
 
@@ -30,9 +30,9 @@
 #include "qab.h"
 #include "bitmap.h"
 #include "qpx_slots.h"
-#include "qpx_layout.h"
-#include "qpx_qab.h"
-#include "qpx_regs.h"
+#include "qpx_ee_layout.h"
+#include "qpx_ee_qab.h"
+#include "qpx_ee_regs.h"
 
 #define QPX_MAX_TONES	32
 

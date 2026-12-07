@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #include "qpx_common.h"
-#include "qpx_regs.h"
+#include "qpx_ee_regs.h"
 
 /* One engine snapshot; QCP's STAT line spells its fields. */
 struct qpx_stat {

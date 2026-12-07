@@ -230,7 +230,7 @@ The host sends the container to `qpxsim` with `load` on the control channel
 ([QCP.md](QCP.md)). `qpxsim` reads the chunks PROFILES, PROFILE_NOTES and
 WAVEFORMS of every unit image it installs
 ([qpx-ee/QAB.md](qpx-ee/QAB.md)). The binding of channels and tones to qubits
-is the layout of the system, compiled in as `qpx_layout.h`
+is the layout of the system, compiled in as `qpx_ee_layout.h`
 ([CONFIG.md](CONFIG.md)). The quantum backend is the service that holds the
 qubit register ([QSIM.md](QSIM.md)).
 

@@ -78,8 +78,8 @@ paths relative to `system.toml`. The Python reader rejects an unknown key.
 | the highest segment of `[nodes]` | the netlists (width of the state mirror)              |
 | `[unit] prog_words`              | the devicetree of the kernel                          |
 | `tick_hz`                        | the simulator                                         |
-| `name`, `layout`                 | `qpx_layout.h`, compiled into qpx-vsim                |
-| the variant of each unit node    | `qpx_layout.h` and the simulator                      |
+| `name`, `layout`                 | `qpx_ee_layout.h`, compiled into qpx-vsim             |
+| the variant of each unit node    | `qpx_ee_layout.h` and the simulator                   |
 
 A change of one of these keys requires a rebuild. qpx-vsim compares `tick_hz`
 and the segment count with the values of its build and refuses to start on a
@@ -261,7 +261,7 @@ The layout binds the roles of every qubit and every coupler to channels.
   is bound twice.
 - The qubit register of the system is the set of qubit names in natural
   order (`q2` before `q10`). The index of a qubit in that order is its
-  number in `qpx_layout.h`.
+  number in `qpx_ee_layout.h`.
 - `qpx-memory` requires `[wiring]` and schedules a capture `tof` after its
   tone ([AWG.md](AWG.md)).
 
@@ -457,9 +457,11 @@ The Python tools take `--system <system.toml>` and fall back to
 | `qpx-conf`           | system                                          | one derived fact per key       |
 | the Makefile         | `QPX_CONFIG`, `qpx-conf`                        | output names                   |
 
-The headers are `qpx_regs.h`, `qpx_qab.h`, `qpx_slots.h` and `qpx_layout.h`.
-`qpx_slots.h` holds the slot type ids, `qpx_layout.h` the slot maps of the
-variants, the variant of each unit and the qubit bindings of the layout.
+The headers are `qpx_ee_regs.h`, `qpx_qab.h`, `qpx_ee_qab.h`, `qpx_slots.h`
+and `qpx_ee_layout.h`. `qpx_qab.h` holds the container format,
+`qpx_ee_qab.h` the engine's chunks on top of it. `qpx_slots.h` holds the
+slot type ids, `qpx_ee_layout.h` the slot maps of the variants, the variant of
+each unit and the qubit bindings of the layout.
 
 ## The build chain
 

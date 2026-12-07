@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* The accelerator: the devicetree places it, qpx_regs.h describes it. */
+/* The accelerator: the devicetree places it, qpx_ee_regs.h describes it. */
 
 #include <errno.h>
 #include <string.h>
@@ -8,7 +8,7 @@
 #include <zephyr/irq.h>
 #include <zephyr/sys/sys_io.h>
 
-#include <qpx_regs.h>
+#include <qpx_ee_regs.h>
 #include <qpx_common.h>
 
 #include "qpx.h"

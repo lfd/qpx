@@ -5,8 +5,8 @@ BUILD_DIR ?= $(abspath $(CURDIR)/../../../build/qcp-stub)
 # The engine's codes, which qpx_ee_abi turns into the protocol's words.
 GEN_C ?= $(abspath $(CURDIR)/../../../build/generated/c)
 ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
-ifeq ($(wildcard $(GEN_C)/qpx_regs.h),)
-$(error no qpx_regs.h in $(GEN_C); run make from the top first)
+ifeq ($(wildcard $(GEN_C)/qpx_ee_regs.h),)
+$(error no qpx_ee_regs.h in $(GEN_C); run make from the top first)
 endif
 endif
 
