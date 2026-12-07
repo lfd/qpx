@@ -226,7 +226,7 @@ Quantum model
 |---------------|-------------------------------------------------------------|
 | `qpx gen`     | the platform's C headers and Python module                  |
 | `qpx-ee asm`  | assemble, disassemble, lower a `.qgs` against a machine     |
-| `qpx-ee gen`  | the engine Verilog, the C headers, the Python views, a dts  |
+| `qpx-ee gen`  | the engine Verilog, its C headers and Python module, a dts  |
 | `qpx-ee sim`  | the whole engine against the golden model                   |
 | `qpx-ee test` | every suite in one run                                      |
 | `qpx-ee repl` | step a program on the golden model, no simulator needed     |

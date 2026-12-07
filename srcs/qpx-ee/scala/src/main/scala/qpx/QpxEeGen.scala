@@ -6,7 +6,7 @@ package qpx
 
 import spinal.core._
 import qpx.gen.{CHeader, PyModule}
-import qpx.gen.QpxGen.{qabFormatHeader, qabFormatPy, slotsHeader, writeFiles, writeIfChanged}
+import qpx.gen.QpxGen.{writeFiles, writeIfChanged}
 import java.nio.file.{Files, Paths}
 
 object QpxEeGen {
@@ -328,10 +328,10 @@ object QpxEeGen {
         .text("write one accelerator Verilog per variant of unit"),
       cmd("cheaders")
         .action((_, c) => c.copy(mode = "cheaders"))
-        .text("write qpx_ee_regs.h, qpx_qab.h, qpx_ee_qab.h, qpx_slots.h and qpx_ee_layout.h"),
+        .text("write qpx_ee_regs.h, qpx_ee_qab.h and qpx_ee_layout.h"),
       cmd("python")
         .action((_, c) => c.copy(mode = "python"))
-        .text("write qpx_qab.py and qpx_ee_qab.py, the same registries for the host tools"),
+        .text("write qpx_ee_qab.py, the same registries for the host tools"),
       cmd("dts")
         .action((_, c) => c.copy(mode = "dts"))
         .text("write the device-tree fragment for the qpx node"),
@@ -396,13 +396,10 @@ object QpxEeGen {
       case Some(c) if c.mode == "verilog"  => genVerilog(c)
       case Some(c) if c.mode == "cheaders" =>
         writeFiles(c.out.get, Seq("qpx_ee_regs.h" -> regsHeader,
-                                  "qpx_qab.h" -> qabFormatHeader,
                                   "qpx_ee_qab.h" -> qabHeader,
-                                  "qpx_slots.h" -> slotsHeader,
                                   "qpx_ee_layout.h" -> layoutHeader(c.system.get)))
       case Some(c) if c.mode == "python"   =>
-        writeFiles(c.out.get, Seq("qpx_qab.py" -> qabFormatPy,
-                                  "qpx_ee_qab.py" -> qabPy))
+        writeFiles(c.out.get, Seq("qpx_ee_qab.py" -> qabPy))
       case Some(c) if c.mode == "dts"      =>
         val path = Paths.get(c.out.get)
         Option(path.getParent).foreach(Files.createDirectories(_))

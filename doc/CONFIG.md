@@ -440,10 +440,12 @@ The Python tools take `--system <system.toml>` and fall back to
 |-----------------------|-------------------------------------------------|--------------------------------|
 | `qpx-layout`          | system, `coupling`                              | a layout                       |
 | `qpx-ee asm lower`    | system, `layout`, `calib`                       | `.qas` with the profile table  |
+| `qpx gen cheaders`    | nothing                                         | `qpx_qab.h`, `qpx_slots.h`     |
+| `qpx gen python`      | nothing                                         | `qpx_qab.py`                   |
 | `qpx-ee gen verilog`  | system                                          | `qpx_<variant>.v`              |
-| `qpx-ee gen cheaders` | system, `layout`                                | the `qpx_*.h` headers          |
+| `qpx-ee gen cheaders` | system, `layout`                                | the `qpx_ee_*.h` headers       |
 | `qpx-ee gen dts`      | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
-| `qpx-ee gen python`   | nothing                                         | `qpx_qab.py`, `qpx_ee_qab.py`  |
+| `qpx-ee gen python`   | nothing                                         | `qpx_ee_qab.py`                |
 | `qpx-sim`             | system, the netlists                            | `csr.json`, the simulator      |
 | `qpx-board`           | system, one variant's netlist                   | `csr.json`, a bitstream        |
 | qpx-vsim              | system, `layout`, `coupling`, `calib`           | nothing                        |
@@ -457,19 +459,22 @@ The Python tools take `--system <system.toml>` and fall back to
 | `qpx-conf`            | system                                          | one derived fact per key       |
 | the Makefile          | `QPX_CONFIG`, `qpx-conf`                        | output names                   |
 
-The headers are `qpx_ee_regs.h`, `qpx_qab.h`, `qpx_ee_qab.h`, `qpx_slots.h`
-and `qpx_ee_layout.h`. `qpx_qab.h` holds the container format,
-`qpx_ee_qab.h` the engine's chunks on top of it. `qpx_slots.h` holds the
-slot type ids, `qpx_ee_layout.h` the slot maps of the variants, the variant of
-each unit and the qubit bindings of the layout.
+Both generators write to `build/generated/c` and `build/generated/python`.
+`qpx gen` writes what the platform defines: `qpx_qab.h` holds the container
+format, `qpx_slots.h` the slot type ids. `qpx-ee gen` writes the engine's:
+`qpx_ee_regs.h`, `qpx_ee_qab.h` with the engine's chunks on top of
+`qpx_qab.h`, and `qpx_ee_layout.h` with the slot maps of the variants, the
+variant of each unit and the qubit bindings of the layout.
 
 ## The build chain
 
 ```
+                qpx gen cheaders    ──→ qpx_qab.h, qpx_slots.h
+                qpx gen python      ──→ qpx_qab.py
 system.toml ──→ qpx-ee gen verilog  ──→ qpx_<variant>.v ──┐
-system.toml ──→ qpx-ee gen cheaders ──→ qpx_*.h           │
+system.toml ──→ qpx-ee gen cheaders ──→ qpx_ee_*.h        │
 system.toml ──→ qpx-ee gen dts      ──→ qpx.dtsi          │
-                qpx-ee gen python   ──→ qpx_*qab.py       │
+                qpx-ee gen python   ──→ qpx_ee_qab.py     │
 system.toml ──→ qpx-sim   ←───────────────────────────────┘
                     └──→ csr.json, the simulator
 csr.json,
