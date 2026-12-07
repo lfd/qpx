@@ -10,7 +10,7 @@ import java.nio.file.{Files, Paths}
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
-import qpx.asm.{AsmError, Source}
+import qpx.asm.{AsmError, Body, Source}
 import qpx.asm.Source.{err, isNum, labelRe, parseNum}
 
 // One profile-table entry, as a .profile row `ch prof type fields...` carries it.
@@ -166,7 +166,7 @@ object Asm {
 
   // The key/value sections and their legal keys.
   private val kvSections : Map[String, Set[String]] = Map(
-    ".unittest" -> Qab.utKeys.map(_._1).toSet,
+    ".unittest" -> Body.unittestKeys,
     ".meta"     -> Set("UNIT_ID", "UNIT_MASK"))
 
   // One .unit block under construction; labels are per unit.
@@ -303,30 +303,10 @@ object Asm {
             s"${Qab.waveNameLen - 1} chars")
         blk.waves += toks(0)
       } else if (s.nonEmpty && section.isDefined) {
-        val sec  = section.get
-        val keys = kvSections(sec)
-        val eq   = s.indexOf('=')
-        val key   = if (eq < 0) s.trim else s.take(eq).trim
-        val value = if (eq < 0) ""     else s.drop(eq + 1).trim
-        if (eq < 0 || key.isEmpty || value.isEmpty || key.contains(' '))
-          err(lineNo, s"expected 'KEY = value' in $sec")
-        if (!keys(key)) err(lineNo, s"unknown $sec key '$key' " +
-          s"(${keys.toSeq.sorted.mkString(", ")})")
-        if (blk.kvRaw(sec).contains(key))
-          err(lineNo, s"duplicate $sec key '$key'")
-        blk.kvRaw(sec)(key) = (value, lineNo)
+        val sec = section.get
+        Body.keyValue(s, lineNo, sec, kvSections(sec), blk.kvRaw(sec))
       } else if (s.nonEmpty) {
-        // Leading labels each name the index of the instruction that follows.
-        var more = true
-        while (more) s match {
-          case labelRe(name, rest) =>
-            if (blk.labels.contains(name))
-              err(lineNo, s"duplicate label '$name'")
-            blk.labels(name) = blk.raws.size
-            s = rest.trim
-          case _ => more = false
-        }
-
+        s = Body.labels(s, lineNo, blk.raws.size, blk.labels)
         if (s.nonEmpty) {
           val toks = s.split("[\\s,]+").iterator.filter(_.nonEmpty).toList
           val (delta, rest) =
@@ -390,7 +370,7 @@ object Asm {
       Qab.Image(blk.unit,
         blk.raws.map(r => encode(r, blk.labels)).toSeq,
         blk.labels.toMap,
-        blk.kvRaw.get(".unittest").map(resolveUnittest(_, blk.labels)),
+        blk.kvRaw.get(".unittest").map(Body.unittest(_, blk.labels, Isa.faultNames)),
         blk.kvRaw.get(".meta").map(resolveMeta(_, unitSet)),
         blk.profs.sortBy(p => (p.ch, p.prof)).toSeq,
         blk.results.toSeq.sortBy(_._1),
@@ -1018,31 +998,6 @@ object Asm {
     }
     inserts.get(lines.length + 1).foreach(out ++= _)
     out.mkString("\n")
-  }
-
-  // STOP_PC takes a label or a number, FAULT a fault name or a number.
-  private def resolveUnittest(raw : collection.Map[String, (String, Int)],
-                              labels : collection.Map[String, Int])
-      : Qab.UnitTest = {
-    def value(key : String, v : String, ln : Int) : Int = {
-      val n = parseNum(v, ln)
-      if (n < 0) err(ln, s"$key $n is negative")
-      n
-    }
-    def num(key : String) : Option[Int] =
-      raw.get(key).map { case (v, ln) => value(key, v, ln) }
-    val stopPc = raw.get("STOP_PC").map { case (v, ln) =>
-      labels.getOrElse(v,
-        if (isNum(v)) value("STOP_PC", v, ln)
-        else err(ln, s"STOP_PC: unknown label '$v'"))
-    }
-    val fault = raw.get("FAULT").map { case (v, ln) =>
-      Isa.faultNames.toMap.getOrElse(v,
-        if (isNum(v)) value("FAULT", v, ln)
-        else err(ln, s"FAULT: unknown fault '$v' " +
-          s"(${Isa.faultNames.map(_._1).mkString(", ")})"))
-    }
-    Qab.UnitTest(stopPc, num("PULSES"), num("CYCLES").map(_.toLong), fault)
   }
 
   // UNIT_MASK is `u0 | u1 | ...` or a bare number.
