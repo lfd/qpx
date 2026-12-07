@@ -46,8 +46,9 @@ lazy val qab = (project in file("qab"))
     scalacOptions ++= scalacWarnings,
   )
 
-// The emitters of the generated C headers and Python modules: pure Scala.
+// The emitters of the generated headers and modules, and the platform's generator.
 lazy val gen = (project in file("gen"))
+  .dependsOn(slot, qab)
   .settings(
     noDocs,
     name         := "qpx-gen",
@@ -55,6 +56,7 @@ lazy val gen = (project in file("gen"))
     scalaVersion := spinalScalaVersion,
     target       := file(qpxBuildDir) / "sbt-gen",
     scalacOptions ++= scalacWarnings,
+    libraryDependencies += "com.github.scopt" %% "scopt" % "4.1.0",
   )
 
 // The channel port and the generic simulation components.

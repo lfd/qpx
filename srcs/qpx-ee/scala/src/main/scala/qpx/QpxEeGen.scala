@@ -5,9 +5,8 @@
 package qpx
 
 import spinal.core._
-import qpx.awg.Slot
 import qpx.gen.{CHeader, PyModule}
-import qpx.qab.Format
+import qpx.gen.QpxGen.{qabFormatHeader, qabFormatPy, slotsHeader, writeFiles, writeIfChanged}
 import java.nio.file.{Files, Paths}
 
 object QpxEeGen {
@@ -38,69 +37,6 @@ object QpxEeGen {
         s"QPX_STAT_$n" -> f"0x${((1L << w) - 1) << lsb}%08xu" })
       .enum("qpx_status", Qpx.statuses.map { case (n, v) => s"QPX_ST_$n" -> v })
       .enum("qpx_fault",  Qpx.faults.map   { case (n, v) => s"QPX_FAULT_$n" -> v })
-      .result
-
-  // The slot type ids qpx_ee_layout.h's per-channel table names.
-  def slotsHeader : String = {
-    val byId = Slot.types.toSeq.sortBy(_._2.id)
-    new CHeader("QPX_SLOTS_H",
-        "Generated from qpx.awg.Slot by qpx-ee gen. Do not edit.")
-      .enum("qpx_slot_type",
-        byId.map { case (k, v) => s"QPX_SLOT_${k.toUpperCase}" -> v.id })
-      .raw(("static const char *const qpx_slot_names[] = {" +:
-        byId.map { case (k, v) => "\t[" + v.id + "] = \"" + k + "\"," } :+
-        "};").mkString("\n"))
-      .result
-  }
-
-  def qabFormatHeader : String =
-    new CHeader("QPX_QAB_H",
-        "Generated from qpx.qab.Format by qpx-ee gen. Do not edit.")
-      .raw("""/* Freestanding consumers define qab_word and qab_half (32- and
-             | * 16-bit unsigned) before including this; everyone else gets
-             | * the stdint names. */
-             |#ifndef qab_word
-             |#include <stdint.h>
-             |#define qab_word uint32_t
-             |#define qab_half uint16_t
-             |#endif""")
-      .defines(Seq(
-        "QAB_MAGIC"       -> f"0x${Format.systemMagic}%08x",
-        "QAB_UNIT_MAGIC"  -> f"0x${Format.unitMagic}%08x",
-        "QAB_MACHINE_LEN" -> Format.machineLen.toString))
-      .enum("qab_system_chunk",
-        Format.systemChunks.map { case (n, v) => s"QAB_SYS_$n" -> v })
-      .enum("qab_section",
-        Format.unitChunks.map { case (n, v) => s"QAB_SEC_$n" -> v })
-      .enum("qab_ut_key",
-        Format.utKeys.map { case (n, v) => s"QAB_UT_$n" -> v })
-      .raw("""/* A unit image opens with this, then chunks until its end. */
-             |struct qab_unit_header {
-             |	qab_word magic;
-             |	char     machine[QAB_MACHINE_LEN];
-             |	qab_word unit;
-             |};
-             |
-             |/* A chunk: this header, `size` payload bytes, and padding to the
-             | * next 4-byte boundary. Skip an unknown type by its size. */
-             |struct qab_chunk {
-             |	qab_word type;
-             |	qab_word size;
-             |};
-             |
-             |/* SYMTAB: a qab_word count, then this per entry, padded to 4 bytes. */
-             |struct qab_sym {
-             |	qab_word pc;
-             |	qab_word len;
-             |	char     name[];
-             |};
-             |
-             |/* UNITTEST and META: a qab_word count, then tagged entries; only
-             | * declared keys are present. */
-             |struct qab_kv {
-             |	qab_word key;
-             |	qab_word value;
-             |};""")
       .result
 
   def qabHeader : String =
@@ -363,17 +299,6 @@ object QpxEeGen {
   }
 
   // The same registries for the Python tooling.
-  def qabFormatPy : String =
-    new PyModule("Generated from qpx.qab.Format by qpx-ee gen. Do not edit.")
-      .consts(Seq(
-        "QAB_MAGIC"       -> f"0x${Format.systemMagic}%08x",
-        "QAB_UNIT_MAGIC"  -> f"0x${Format.unitMagic}%08x",
-        "QAB_MACHINE_LEN" -> Format.machineLen.toString))
-      .registry("SYS_", "SYS_NAME", Format.systemChunks)
-      .registry("SEC_", "SEC_NAME", Format.unitChunks)
-      .registry("UT_", "UT_NAME", Format.utKeys)
-      .result
-
   def qabPy : String =
     new PyModule("Generated from qpx.Qab by qpx-ee gen. Do not edit.")
       .raw("from qpx_qab import *  # noqa: F401,F403")
@@ -457,20 +382,6 @@ object QpxEeGen {
     finally tree.close()
   }
 
-  // Skips identical content, so unchanged files keep their mtime.
-  private def writeIfChanged(path : java.nio.file.Path, text : String) : Unit = {
-    val bytes = text.getBytes("UTF-8")
-    if (!Files.exists(path) ||
-        !java.util.Arrays.equals(Files.readAllBytes(path), bytes))
-      Files.write(path, bytes)
-  }
-
-  private def genFiles(c : Cli, files : Seq[(String, String)]) : Unit = {
-    val dir = Paths.get(c.out.get)
-    Files.createDirectories(dir)
-    for ((name, text) <- files) writeIfChanged(dir.resolve(name), text)
-  }
-
   def main(args : Array[String]) : Unit =
     try run(args)
     catch {
@@ -484,14 +395,14 @@ object QpxEeGen {
     scopt.OParser.parse(cli, args, Cli()) match {
       case Some(c) if c.mode == "verilog"  => genVerilog(c)
       case Some(c) if c.mode == "cheaders" =>
-        genFiles(c, Seq("qpx_ee_regs.h" -> regsHeader,
-                        "qpx_qab.h" -> qabFormatHeader,
-                        "qpx_ee_qab.h" -> qabHeader,
-                        "qpx_slots.h" -> slotsHeader,
-                        "qpx_ee_layout.h" -> layoutHeader(c.system.get)))
+        writeFiles(c.out.get, Seq("qpx_ee_regs.h" -> regsHeader,
+                                  "qpx_qab.h" -> qabFormatHeader,
+                                  "qpx_ee_qab.h" -> qabHeader,
+                                  "qpx_slots.h" -> slotsHeader,
+                                  "qpx_ee_layout.h" -> layoutHeader(c.system.get)))
       case Some(c) if c.mode == "python"   =>
-        genFiles(c, Seq("qpx_qab.py" -> qabFormatPy,
-                        "qpx_ee_qab.py" -> qabPy))
+        writeFiles(c.out.get, Seq("qpx_qab.py" -> qabFormatPy,
+                                  "qpx_ee_qab.py" -> qabPy))
       case Some(c) if c.mode == "dts"      =>
         val path = Paths.get(c.out.get)
         Option(path.getParent).foreach(Files.createDirectories(_))

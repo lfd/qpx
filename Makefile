@@ -56,6 +56,7 @@ QPX_DIR := $(BUILD_DIR)/qpx
 QPX_V    := $(QPX_DIR)/verilog
 QPX_DTS  := $(QPX_DIR)/qpx.dtsi
 QPX_EE := $(QPX_DIR)/stage/bin/qpx-ee
+QPX := $(QPX_DIR)/stage/bin/qpx
 QPX_STAMP := $(QPX_DIR)/.staged
 
 GEN_DIR := $(BUILD_DIR)/generated
@@ -63,10 +64,12 @@ GEN_DIR := $(BUILD_DIR)/generated
 # LiteX runs the sim modules' make, which takes the path from the environment.
 export GEN_C := $(abspath $(GEN_DIR)/c)
 
-# qpx-ee gen rewrites only outputs whose content changed, so stamps carry the mtime.
+# The generators rewrite only outputs whose content changed, so stamps carry the mtime.
 QPX_DTS_STAMP := $(QPX_DIR)/.dts
 QPX_HDR_STAMP := $(GEN_C)/.cheaders
 QPX_PY_STAMP := $(GEN_DIR)/python/.python
+PLATFORM_HDR_STAMP := $(GEN_C)/.platform-cheaders
+PLATFORM_PY_STAMP := $(GEN_DIR)/python/.platform-python
 
 QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 
@@ -169,7 +172,11 @@ descriptors: tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
 	tools/qpx-descriptors --system $(QPX_SYSTEM) --csr $(CSR_JSON) \
 	  --out-dir $(SIM_DIR)
 
-$(QPX_PY_STAMP): $(QPX_STAMP)
+$(PLATFORM_PY_STAMP): $(QPX_STAMP)
+	@$(QPX) gen python -o $(GEN_DIR)/python/
+	@touch $@
+
+$(QPX_PY_STAMP): $(QPX_STAMP) $(PLATFORM_PY_STAMP)
 	@$(QPX_EE) gen python -o $(GEN_DIR)/python/
 	@touch $@
 
@@ -248,7 +255,11 @@ load: | check-env
 $(CSR_JSON): Makefile $(SIM_SCRIPT) $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) | check-env qpx-verilog
 	$(SIM_CMD) --no-compile
 
-$(QPX_HDR_STAMP): $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) $(QPX_STAMP)
+$(PLATFORM_HDR_STAMP): $(QPX_STAMP)
+	@$(QPX) gen cheaders -o $(GEN_C)
+	@touch $@
+
+$(QPX_HDR_STAMP): $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) $(QPX_STAMP) $(PLATFORM_HDR_STAMP)
 	@$(QPX_EE) gen cheaders --system $(QPX_SYSTEM) -o $(GEN_C)
 	@touch $@
 

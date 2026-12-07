@@ -208,7 +208,7 @@ Quantum model
 | `sim`                      | build the SoC, Zephyr, the demos and the model, then run Verilator |
 | `bitstream`                | build the bitstreams of the system's boards (needs Vivado)         |
 | `load`                     | load the bitstream of `BOARD` onto the board                       |
-| `qpx`                      | build `qpx-ee` into `build/qpx/stage/bin`                          |
+| `qpx`                      | build `qpx-ee` and `qpx` into `build/qpx/stage/bin`                |
 | `qpx-verilog`              | generate the engine Verilog into `build/qpx/verilog`               |
 | `demos`                    | assemble the bundle's demo programs into `build/qpx/demos`         |
 | `descriptors`              | per-unit device trees and boot images                              |
@@ -220,10 +220,11 @@ Quantum model
 | `check-taps`               | report what the host network looks like                            |
 | `clean`                    | remove `build/`                                                    |
 
-`make qpx` stages the launcher `qpx-ee`; each command takes `--help`.
+`make qpx` stages the launchers `qpx-ee` and `qpx`; each command takes `--help`.
 
 | command       | what it does                                                |
 |---------------|-------------------------------------------------------------|
+| `qpx gen`     | the platform's C headers and Python module                  |
 | `qpx-ee asm`  | assemble, disassemble, lower a `.qgs` against a machine     |
 | `qpx-ee gen`  | the engine Verilog, the C headers, the Python views, a dts  |
 | `qpx-ee sim`  | the whole engine against the golden model                   |
