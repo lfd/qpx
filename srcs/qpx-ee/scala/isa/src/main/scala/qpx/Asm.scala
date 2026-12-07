@@ -207,7 +207,7 @@ object Asm {
   }
 
   /* A decoder's body while it is being read: its lines, before the join. */
-  private class DecBuf(val segment : Int, val model : String) {
+  private class DecBuf(val segment : Int, val model : String, val line : Int) {
     val lines = mutable.ArrayBuffer[String]()
   }
 
@@ -226,13 +226,16 @@ object Asm {
 
       // .unit opens a block; a declaration section belongs to the block it sits in.
       if (s.startsWith(".")) {
+        if (section.contains(".decoder") && s.split("\\s+").head != ".end")
+          err(lineNo, s".decoder ${decs.last.segment}: missing .end")
         s.split("\\s+").toList match {
-          case ".unit" :: id :: machine if machine.size <= 1 =>
+          case ".unit" :: id :: machine :: Nil =>
             val unit = parseNum(id, lineNo)
             if (unit < 0 || unit > Isa.unitMax) err(lineNo,
               s".unit $unit out of range (0..${Isa.unitMax})")
-            machine.find(_ != Qab.machine).foreach(m => err(lineNo,
-              s".unit $unit is for machine '$m', not '${Qab.machine}'"))
+            if (machine != Qab.machine) err(lineNo,
+              s".unit $unit is for machine '$machine', not '${Qab.machine}'")
+            cur.foreach(b => err(lineNo, s".unit ${b.unit}: missing .end"))
             if (blocks.exists(_.unit == unit)) err(lineNo,
               s"duplicate .unit $unit")
             val blk = new UnitBuf(unit, lineNo)
@@ -273,14 +276,14 @@ object Asm {
           // A decoder is the system's, not a unit's; its body travels verbatim.
           case ".decoder" :: seg :: model :: Nil =>
             val segment = parseNum(seg, lineNo)
-            // A .decoder below a .unit would swallow the sections lowering appends there.
+            cur.foreach(b => err(lineNo, s".unit ${b.unit}: missing .end"))
             if (blocks.nonEmpty) err(lineNo,
               ".decoder belongs above the first .unit: it is the system's")
             if (segment < 0 || segment > Isa.unitMax) err(lineNo,
               s".decoder $segment out of range (0..${Isa.unitMax})")
             if (decs.exists(_.segment == segment)) err(lineNo,
               s"duplicate .decoder $segment")
-            decs += new DecBuf(segment, model)
+            decs += new DecBuf(segment, model, lineNo)
             section = Some(".decoder")
           case ".decoder" :: _ =>
             err(lineNo, ".decoder takes a segment and a model")
@@ -407,6 +410,9 @@ object Asm {
       }
     }
 
+    cur.foreach(b => err(b.startLine, s".unit ${b.unit}: missing .end"))
+    if (section.contains(".decoder"))
+      err(decs.last.line, s".decoder ${decs.last.segment}: missing .end")
     if (blocks.isEmpty)
       throw new AsmError("no .unit block: a program must declare its unit")
 
@@ -1059,10 +1065,8 @@ object Asm {
 
     // Generated text, keyed by the 1-based line it precedes.
     val inserts = mutable.Map[Int, Seq[String]]()
-    for ((blk, bi) <- blocks.zipWithIndex) {
-      val end  = blk.endLine.map(_ - 1).getOrElse(
-                   if (bi + 1 < blocks.size) blocks(bi + 1).startLine - 1
-                   else lines.length)
+    for (blk <- blocks) {
+      val end  = blk.endLine.get - 1
       val code = epilogues.getOrElse(blk.unit, Seq.empty) :+ ""
       val wav  = renderWaveforms(blk.profs.toSeq) match {
         case Nil   => Seq.empty[String]

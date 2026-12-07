@@ -973,6 +973,7 @@ def decoder_block(system, code, where, decoder, valid, fix, run, ready,
           for a in code.measure],
         "",
         *[f"split {d} = {now} {nxt}" for d, now, nxt in splits(code, sched)],
+        ".end",
         "",
     ]
     return "\n".join(out)

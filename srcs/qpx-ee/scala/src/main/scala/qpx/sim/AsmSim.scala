@@ -393,6 +393,13 @@ object AsmSim extends App {
     ok(threw, s"rejects $what")
   }
   rejectsRaw("halt", "a source with no .unit block")
+  rejectsRaw(".unit 0\nhalt\n.end", "a .unit without its machine")
+  rejectsRaw(".unit 0 qpx-ee\nhalt", "a .unit without .end")
+  rejectsRaw(".unit 0 qpx-ee\nhalt\n" + Asm.unitBlock(1, "halt"),
+             "a .unit inside an open block")
+  rejectsRaw(".decoder 9 lookup\nmode = frame\n" + Asm.unitBlock(0, "halt"),
+             "a .decoder without .end")
+  rejectsRaw(".end\n" + Asm.unitBlock(0, "halt"), "an .end outside a block")
   rejectsRaw(".unittest\nPULSES = 1\n" + Asm.unitBlock(0, "halt"),
              "a section before the first .unit")
   // A sel naming no unit of the program warns: a participant may run no program.

@@ -73,9 +73,10 @@ Structure:
 
 ```
 source     = { decoder } unit { unit }
-decoder    = ".decoder" number word { textline }
+decoder    = ".decoder" number word { textline } ".end"
 textline   = a non-empty line that does not start with "."
-unit       = ".unit" number { codeline } { section }
+unit       = ".unit" number machine { codeline } { section } ".end"
+machine    = "qpx-ee"
 section    = ".unittest"   { key "=" value }
            | ".meta"       { key "=" value }
            | ".profile"    { profrow }
@@ -236,8 +237,9 @@ A target is a label or a signed offset in instructions relative to the branch
 
 | directive          | contents                              | chunk                              |
 |--------------------|---------------------------------------|------------------------------------|
-| `.unit N`          | the program of unit N                 | UNIT                               |
+| `.unit N qpx-ee`   | the program of unit N                 | UNIT                               |
 | `.decoder N model` | the map of the decoder on segment N   | DECODER                            |
+| `.end`             | the end of a `.unit` or `.decoder`    |                                    |
 | `.unittest`        | the expected outcome of a run         | UNITTEST                           |
 | `.meta`            | properties of the program             | META, UNIT_MASK                    |
 | `.profile`         | the profile table of the unit         | PROFILES, PROFILE_NOTES, WAVEFORMS |
@@ -247,10 +249,11 @@ A target is a label or a signed offset in instructions relative to the branch
 The layouts of the generic chunks are given in [../QAB.md](../QAB.md), those
 of the `qpx-ee` chunks in [QAB.md](QAB.md).
 
-`.unit N` opens a block that extends to the next `.unit`. N is 0 to 65535
-(2^16 - 1). Rejected are a source without `.unit`, code before the first `.unit`, a
-duplicate `.unit`, a section outside a block, a duplicate section in a block
-and an unknown directive.
+`.unit N qpx-ee` opens a block, and `.end` closes it. N is 0 to 65535
+(2^16 - 1), and the machine is `qpx-ee`. Rejected are a source without `.unit`,
+a `.unit` without its machine or for another machine, a block without `.end`, a
+`.unit` inside an open block, code or a section outside a block, a duplicate
+`.unit`, a duplicate section in a block and an unknown directive.
 
 A decoder is a node like a unit: it has a segment, reads the segments of
 the units and writes its own. It executes a decoder model in place of an
@@ -259,8 +262,8 @@ instruction stream and drives no channels ([FTQC.md](FTQC.md)).
 assigns the syndrome and correction bits to the bits of the segments.
 
 `.decoder` precedes the first `.unit`. N is 0 to 65535 (2^16 - 1), and a
-duplicate N is rejected. The body is the sequence of the following lines up to the next
-directive: comments and blank lines are removed, each line is trimmed, and the
+duplicate N is rejected. The body is the sequence of the following lines up to its
+`.end`: comments and blank lines are removed, each line is trimmed, and the
 lines are joined by a newline. `qpxsim` rejects a map whose model differs from
 the decoder the system declares on that segment ([../CONFIG.md](../CONFIG.md)).
 
