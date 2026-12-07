@@ -10,8 +10,8 @@ import java.nio.file.{Files, Paths}
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
-/** An assembly error with a source location already in the message. */
-class AsmError(msg : String) extends Exception(msg)
+import qpx.asm.{AsmError, Source}
+import qpx.asm.Source.{err, isNum, labelRe, parseNum}
 
 // One profile-table entry, as a .profile row `ch prof type fields...` carries it.
 sealed trait Profile {
@@ -67,31 +67,12 @@ case class Assembled(units : Seq[Qab.Image],
 
 object Asm {
 
-  private val labelRe = """^([A-Za-z_][A-Za-z0-9_]*):(.*)$""".r
-  private val numRe   = """-?(?:0x[0-9a-fA-F]+|0b[01]+|\d+)""".r
   private val localRe  = """^l(\d+)$""".r
   private val globalRe = """^g(\d+)$""".r
-
-  private def isNum(t : String) : Boolean = numRe.pattern.matcher(t).matches
 
   // The index of a local bit from its digits, None if out of range.
   private def localBit(digits : String) : Option[Int] =
     scala.util.Try(digits.toInt).toOption.filter(_ < Isa.localBits)
-
-  private def err(lineNo : Int, msg : String) : Nothing =
-    throw new AsmError(s"line $lineNo: $msg")
-
-  private def parseNum(t : String, lineNo : Int) : Int = {
-    val neg  = t.startsWith("-")
-    val body = if (neg) t.drop(1) else t
-    val mag =
-      try if (body.startsWith("0x"))      Integer.parseInt(body.drop(2), 16)
-          else if (body.startsWith("0b")) Integer.parseInt(body.drop(2), 2)
-          else body.toInt
-      catch { case _ : NumberFormatException =>
-        err(lineNo, s"'$t' is not a number") }
-    if (neg) -mag else mag
-  }
 
   private def parseDbl(t : String, lineNo : Int) : Double =
     try t.toDouble catch { case _ : NumberFormatException =>
@@ -189,8 +170,7 @@ object Asm {
     ".meta"     -> Set("UNIT_ID", "UNIT_MASK"))
 
   // One .unit block under construction; labels are per unit.
-  private class UnitBuf(val unit : Int, val startLine : Int) {
-    var endLine = Option.empty[Int]
+  private class UnitBuf(val unit : Int, val startLine : Int, val endLine : Int) {
     val labels = mutable.LinkedHashMap[String, Int]()
     val raws   = mutable.ArrayBuffer[Raw]()
     // Raw key/value declarations per section, resolved after the label pass.
@@ -206,87 +186,48 @@ object Asm {
     val rewrites = mutable.ArrayBuffer[(Int, String, String)]()
   }
 
-  /* A decoder's body while it is being read: its lines, before the join. */
-  private class DecBuf(val segment : Int, val model : String, val line : Int) {
-    val lines = mutable.ArrayBuffer[String]()
-  }
-
-  private case class Parsed(blocks : Seq[UnitBuf], decoders : Seq[DecBuf])
+  private case class Parsed(blocks : Seq[UnitBuf],
+                            decoders : Seq[Source.DecoderBlock])
 
   private def parse(src : String) : Parsed = {
-    val blocks  = mutable.ArrayBuffer[UnitBuf]()
-    val decs    = mutable.ArrayBuffer[DecBuf]()
-    var cur     = Option.empty[UnitBuf]
+    val found = Source.blocks(src)
+    for (b <- found.units if b.machine != Qab.machine) err(b.head,
+      s".unit ${b.unit} is for machine '${b.machine}', not '${Qab.machine}'")
+    for (b <- found.units if b.unit > Isa.unitMax) err(b.head,
+      s".unit ${b.unit} out of range (0..${Isa.unitMax})")
+    for (d <- found.decoders if d.segment > Isa.unitMax) err(d.head,
+      s".decoder ${d.segment} out of range (0..${Isa.unitMax})")
+    found.unittest.foreach(u => err(u.head, ".unittest outside a .unit block"))
+    Parsed(found.units.map(parseUnit), found.decoders)
+  }
+
+  // One .unit block's code and sections.
+  private def parseUnit(b : Source.UnitBlock) : UnitBuf = {
+    val blk     = new UnitBuf(b.unit, b.head, b.end)
     var section = Option.empty[String]   // inside which declaration section
 
-    for ((lineRaw, i) <- src.split("\n", -1).zipWithIndex) {
-      val lineNo = i + 1
-      val hash   = lineRaw.indexOf('#')
-      var s      = (if (hash >= 0) lineRaw.substring(0, hash) else lineRaw).trim
+    for (Source.Line(lineNo, text) <- b.lines) {
+      var s = text
 
-      // .unit opens a block; a declaration section belongs to the block it sits in.
+      // A declaration section belongs to the block it sits in.
       if (s.startsWith(".")) {
-        if (section.contains(".decoder") && s.split("\\s+").head != ".end")
-          err(lineNo, s".decoder ${decs.last.segment}: missing .end")
         s.split("\\s+").toList match {
-          case ".unit" :: id :: machine :: Nil =>
-            val unit = parseNum(id, lineNo)
-            if (unit < 0 || unit > Isa.unitMax) err(lineNo,
-              s".unit $unit out of range (0..${Isa.unitMax})")
-            if (machine != Qab.machine) err(lineNo,
-              s".unit $unit is for machine '$machine', not '${Qab.machine}'")
-            cur.foreach(b => err(lineNo, s".unit ${b.unit}: missing .end"))
-            if (blocks.exists(_.unit == unit)) err(lineNo,
-              s"duplicate .unit $unit")
-            val blk = new UnitBuf(unit, lineNo)
-            blocks += blk
-            cur = Some(blk); section = None
-          case ".unit" :: _ =>
-            err(lineNo, ".unit takes a unit id and a machine")
-          case ".end" :: Nil =>
-            cur match {
-              case Some(blk) => blk.endLine = Some(lineNo)
-              case None if section.contains(".decoder") => ()
-              case None => err(lineNo, ".end outside a .unit or .decoder block")
-            }
-            cur = None; section = None
-          case ".end" :: _ =>
-            err(lineNo, ".end takes no operands")
           case ".profile" :: Nil =>
-            val blk = cur.getOrElse(err(lineNo,
-              ".profile outside a .unit block"))
             if (blk.profileLine.isDefined) err(lineNo,
               s"duplicate section .profile in .unit ${blk.unit}")
             blk.profileLine = Some(lineNo)
             section = Some(".profile")
           case ".waveforms" :: Nil =>
-            val blk = cur.getOrElse(err(lineNo,
-              ".waveforms outside a .unit block"))
             if (blk.wavesLine.isDefined) err(lineNo,
               s"duplicate section .waveforms in .unit ${blk.unit}")
             blk.wavesLine = Some(lineNo)
             section = Some(".waveforms")
           case ".result" :: Nil =>
-            val blk = cur.getOrElse(err(lineNo,
-              ".result outside a .unit block"))
             if (blk.resultLine.isDefined) err(lineNo,
               s"duplicate section .result in .unit ${blk.unit}")
             blk.resultLine = Some(lineNo)
             section = Some(".result")
-          // A decoder is the system's, not a unit's; its body travels verbatim.
-          case ".decoder" :: seg :: model :: Nil =>
-            val segment = parseNum(seg, lineNo)
-            cur.foreach(b => err(lineNo, s".unit ${b.unit}: missing .end"))
-            if (segment < 0 || segment > Isa.unitMax) err(lineNo,
-              s".decoder $segment out of range (0..${Isa.unitMax})")
-            if (decs.exists(_.segment == segment)) err(lineNo,
-              s"duplicate .decoder $segment")
-            decs += new DecBuf(segment, model, lineNo)
-            section = Some(".decoder")
-          case ".decoder" :: _ =>
-            err(lineNo, ".decoder takes a segment and a model")
           case d :: Nil if kvSections.contains(d) =>
-            val blk = cur.getOrElse(err(lineNo, s"$d outside a .unit block"))
             if (blk.kvRaw.contains(d)) err(lineNo,
               s"duplicate section $d in .unit ${blk.unit}")
             blk.kvRaw(d) = mutable.LinkedHashMap()
@@ -299,7 +240,6 @@ object Asm {
       }
 
       if (s.nonEmpty && section.contains(".profile")) {
-        val blk  = cur.get
         // A trailing quoted note is data and may hold spaces and commas, so it is split off first.
         val q0   = s.indexOf('"')
         val q1   = if (q0 >= 0) s.indexOf('"', q0 + 1) else -1
@@ -343,7 +283,6 @@ object Asm {
             s"channel $ch holds ${p.typeName} profiles, not ${row.typeName}"))
         blk.profs += row
       } else if (s.nonEmpty && section.contains(".result")) {
-        val blk  = cur.get
         val toks = s.split("\\s+").filter(_.nonEmpty)
         if (toks.length != 2) err(lineNo, "expected 'lN name'")
         val bit = toks(0) match {
@@ -355,7 +294,6 @@ object Asm {
           s"duplicate result bit l$bit")
         blk.results(bit) = toks(1)
       } else if (s.nonEmpty && section.contains(".waveforms")) {
-        val blk  = cur.get
         val toks = s.split("[\\s,]+").filter(_.nonEmpty)
         if (toks.length != 1) err(lineNo, "expected one waveform name per row")
         if (blk.waves.contains(toks(0)))
@@ -364,10 +302,7 @@ object Asm {
           err(lineNo, s"waveform '${toks(0)}' does not fit " +
             s"${Qab.waveNameLen - 1} chars")
         blk.waves += toks(0)
-      } else if (s.nonEmpty && section.contains(".decoder")) {
-        decs.last.lines += s
       } else if (s.nonEmpty && section.isDefined) {
-        val blk  = cur.get
         val sec  = section.get
         val keys = kvSections(sec)
         val eq   = s.indexOf('=')
@@ -381,8 +316,6 @@ object Asm {
           err(lineNo, s"duplicate $sec key '$key'")
         blk.kvRaw(sec)(key) = (value, lineNo)
       } else if (s.nonEmpty) {
-        val blk = cur.getOrElse(err(lineNo, "code outside a .unit block"))
-
         // Leading labels each name the index of the instruction that follows.
         var more = true
         while (more) s match {
@@ -407,14 +340,7 @@ object Asm {
         }
       }
     }
-
-    cur.foreach(b => err(b.startLine, s".unit ${b.unit}: missing .end"))
-    if (section.contains(".decoder"))
-      err(decs.last.line, s".decoder ${decs.last.segment}: missing .end")
-    if (blocks.isEmpty)
-      throw new AsmError("no .unit block: a program must declare its unit")
-
-    Parsed(blocks.toSeq, decs.toSeq)
+    blk
   }
 
   // A unit's text as the block a source holds it in.
@@ -470,7 +396,7 @@ object Asm {
         blk.results.toSeq.sortBy(_._1),
         blk.waves.toSeq)
     }, parsed.decoders.map(d =>
-      Qab.Decoder(d.segment, d.model, d.lines.mkString("\n"))))
+      Qab.Decoder(d.segment, d.model, d.lines.map(_.text).mkString("\n"))))
   }
 
   // Lowers a .qgs source to .qas text that assembles with no machine.
@@ -1064,7 +990,7 @@ object Asm {
     // Generated text, keyed by the 1-based line it precedes.
     val inserts = mutable.Map[Int, Seq[String]]()
     for (blk <- blocks) {
-      val end  = blk.endLine.get - 1
+      val end  = blk.endLine - 1
       val code = epilogues.getOrElse(blk.unit, Seq.empty) :+ ""
       val wav  = renderWaveforms(blk.profs.toSeq) match {
         case Nil   => Seq.empty[String]

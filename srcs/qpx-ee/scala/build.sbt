@@ -31,15 +31,16 @@ val scalacWarnings = Seq("-deprecation", "-feature", "-unchecked", "-Xlint", "-Y
 // For the forked `sbt run` and the staged launchers alike.
 val javaStack = "-Xss16M"
 
-// The AWG backend interface, the .qab container and the emitters are builds of their own in srcs/qpx-platform/scala.
+// The AWG backend interface, the .qab container, the emitters and the assembler's common part are builds of their own in srcs/qpx-platform/scala.
 lazy val awgSlot = ProjectRef(file("../../qpx-platform/scala"), "slot")
 lazy val awg     = ProjectRef(file("../../qpx-platform/scala"), "hw")
 lazy val qab     = ProjectRef(file("../../qpx-platform/scala"), "qab")
 lazy val gen     = ProjectRef(file("../../qpx-platform/scala"), "gen")
+lazy val asm     = ProjectRef(file("../../qpx-platform/scala"), "asm")
 
 // The encoding and the assembler: plain Scala, no SpinalHDL, no compiler plugin.
 lazy val isa = (project in file("isa"))
-  .dependsOn(awgSlot, qab)
+  .dependsOn(awgSlot, qab, asm)
   .settings(
     noDocs,
     name         := "qpx-isa",

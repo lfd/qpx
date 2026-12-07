@@ -59,6 +59,18 @@ lazy val gen = (project in file("gen"))
     libraryDependencies += "com.github.scopt" %% "scopt" % "4.1.0",
   )
 
+// What every machine's assembler shares: the source's blocks, the container's text.
+lazy val asm = (project in file("asm"))
+  .dependsOn(qab)
+  .settings(
+    noDocs,
+    name         := "qpx-asm",
+    version      := "0.1.0",
+    scalaVersion := spinalScalaVersion,
+    target       := file(qpxBuildDir) / "sbt-asm",
+    scalacOptions ++= scalacWarnings,
+  )
+
 // The channel port and the generic simulation components.
 lazy val hw = (project in file("hw"))
   .dependsOn(slot, spinalHdlIdslPlugin, spinalHdlCore, spinalHdlLib)
@@ -75,7 +87,7 @@ lazy val hw = (project in file("hw"))
   )
 
 lazy val root = (project in file("."))
-  .aggregate(slot, qab, gen, hw)
+  .aggregate(slot, qab, asm, gen, hw)
   .settings(
     noDocs,
     name         := "qpx-platform",

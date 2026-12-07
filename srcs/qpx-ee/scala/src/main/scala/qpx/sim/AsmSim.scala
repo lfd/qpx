@@ -4,7 +4,8 @@
 
 package qpx.sim
 
-import qpx.{Asm, AsmError, Isa, Qab}
+import qpx.{Asm, Isa, Qab}
+import qpx.asm.AsmError
 import qpx.{XyProfile, RoOutProfile, FluxProfile}
 
 object AsmSim extends App {
@@ -375,8 +376,6 @@ object AsmSim extends App {
   rejects(".end\n.unit 0 qpx-ee\nhalt", "a second .unit with the same id",
           "duplicate .unit 0")
   rejects(".unit", "a .unit with no id", ".unit takes a unit id and a machine")
-  rejects(".unit 1 qpx-xx", "a .unit for another machine",
-          ".unit 1 is for machine 'qpx-xx', not 'qpx-ee'")
   rejects(".end 1", "an .end with an operand", ".end takes no operands")
   rejects(".unittest\nLALA = 12", "an unknown .unittest key")
   rejects(".unittest\nPULSES = 1\nPULSES = 2", "a duplicate .unittest key")
@@ -387,13 +386,15 @@ object AsmSim extends App {
   rejects(".rodata", "an unknown directive", "unknown directive '.rodata'")
 
   // 6b) Placement: every source declares its units.
-  def rejectsRaw(src : String, what : String) : Unit = {
-    val threw = try { Asm.assemble(src); false }
-                catch { case _ : AsmError => true }
-    ok(threw, s"rejects $what")
+  def rejectsRaw(src : String, what : String, msg : String = "") : Unit = {
+    val got : Option[String] =
+      try { Asm.assemble(src); None } catch { case e : AsmError => Some(e.getMessage) }
+    ok(got.exists(_.contains(msg)), s"rejects $what: '$src' with '$msg', got $got")
   }
   rejectsRaw("halt", "a source with no .unit block")
   rejectsRaw(".unit 0\nhalt\n.end", "a .unit without its machine")
+  rejectsRaw(".unit 1 qpx-xx\nhalt\n.end", "a .unit for another machine",
+             ".unit 1 is for machine 'qpx-xx', not 'qpx-ee'")
   rejectsRaw(".unit 0 qpx-ee\nhalt", "a .unit without .end")
   rejectsRaw(".unit 0 qpx-ee\nhalt\n" + Asm.unitBlock(1, "halt"),
              "a .unit inside an open block")
