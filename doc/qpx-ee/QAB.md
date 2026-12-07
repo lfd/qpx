@@ -2,7 +2,7 @@
 
 The unit image of the machine `qpx-ee` in the QPX Assembled Binary (QAB,
 `.qab`) container ([../QAB.md](../QAB.md)). Its definition is `Qab.scala`
-(`srcs/qpx-ee/isa/src/main/scala/qpx`). `qpx-gen cheaders` emits the C view
+(`srcs/qpx-ee/scala/isa/src/main/scala/qpx`). `qpx-gen cheaders` emits the C view
 `qpx_qab.h`, `qpx-gen python` the view `qpx_qab.py`. The sources an image is
 assembled from are described in [ASM.md](ASM.md).
 

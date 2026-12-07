@@ -1,17 +1,17 @@
 # QPX accelerator tools.
 
-BUILD_DIR      ?= $(abspath $(CURDIR)/../../build/qpx)
-SPINALHDL_PATH ?= $(abspath $(CURDIR)/../vexiiriscv/ext/SpinalHDL)
+BUILD_DIR      ?= $(abspath $(CURDIR)/../../../build/qpx)
+SPINALHDL_PATH ?= $(abspath $(CURDIR)/../../vexiiriscv/ext/SpinalHDL)
 
 SBT := SPINALHDL_PATH=$(SPINALHDL_PATH) QPX_BUILD_DIR=$(BUILD_DIR) sbt
 
 # SpinalHDL counts by its commit; edits inside its tree do not.
 STAMP   := $(BUILD_DIR)/.staged
 REV     := $(BUILD_DIR)/.spinalhdl-rev
-SOURCES := $(shell find src isa ../qpx-platform/scala -name '*.scala' 2>/dev/null) \
+SOURCES := $(shell find src isa ../../qpx-platform/scala -name '*.scala' 2>/dev/null) \
            build.sbt $(wildcard project/*) \
-           $(wildcard ../../configs/demo/demos/qas/*.qas) \
-           $(wildcard ../../configs/demo/demos/qgs/*.qgs)
+           $(wildcard ../../../configs/demo/demos/qas/*.qas) \
+           $(wildcard ../../../configs/demo/demos/qgs/*.qgs)
 
 .PHONY: all tools clean FORCE
 

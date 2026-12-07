@@ -13,7 +13,7 @@ prog.qgs ── qpx-asm lower ────→ prog.qas ── qpx-asm assemble �
 
 `assemble(disasm(w)) == w` holds for every word the assembler produces, and
 the disassembler output is canonical. The assembler encodes through `Isa.scala`
-(`srcs/qpx-ee/isa/src/main/scala/qpx`), which the instruction decoder of the
+(`srcs/qpx-ee/scala/isa/src/main/scala/qpx`), which the instruction decoder of the
 RTL and the golden model of the simulation suite use as well.
 
 ## 1. Terms

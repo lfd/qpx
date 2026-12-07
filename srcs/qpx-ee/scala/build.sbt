@@ -4,10 +4,10 @@
 val spinalVersion = "dev"
 
 // Overridden by the Makefile.
-val spinalHdlPath = sys.env.getOrElse("SPINALHDL_PATH", "../vexiiriscv/ext/SpinalHDL")
+val spinalHdlPath = sys.env.getOrElse("SPINALHDL_PATH", "../../vexiiriscv/ext/SpinalHDL")
 
 // Everything generated lands under build/, sbt's compile cache included.
-val qpxBuildDir = sys.env.getOrElse("QPX_BUILD_DIR", "../../build/qpx")
+val qpxBuildDir = sys.env.getOrElse("QPX_BUILD_DIR", "../../../build/qpx")
 
 // The Scala version SpinalHDL builds itself with, read from its version.conf.
 val spinalScalaVersion = {
@@ -32,9 +32,9 @@ val scalacWarnings = Seq("-deprecation", "-feature", "-unchecked", "-Xlint", "-Y
 val javaStack = "-Xss16M"
 
 // The AWG backend interface and the .qab container are builds of their own in srcs/qpx-platform/scala.
-lazy val awgSlot = ProjectRef(file("../qpx-platform/scala"), "slot")
-lazy val awg     = ProjectRef(file("../qpx-platform/scala"), "hw")
-lazy val qab     = ProjectRef(file("../qpx-platform/scala"), "qab")
+lazy val awgSlot = ProjectRef(file("../../qpx-platform/scala"), "slot")
+lazy val awg     = ProjectRef(file("../../qpx-platform/scala"), "hw")
+lazy val qab     = ProjectRef(file("../../qpx-platform/scala"), "qab")
 
 // The encoding and the assembler: plain Scala, no SpinalHDL, no compiler plugin.
 lazy val isa = (project in file("isa"))
@@ -71,7 +71,7 @@ lazy val root = (project in file("."))
 
     // The .qas demo programs are the sims' fixtures, bundled as classpath resources.
     Compile / unmanagedResourceDirectories +=
-      baseDirectory.value / ".." / ".." / "configs" / "demo" / "demos",
+      baseDirectory.value / ".." / ".." / ".." / "configs" / "demo" / "demos",
 
     // stageTools writes named launcher scripts over the classpath native-packager stages.
     Universal / stagingDirectory  := file(qpxBuildDir) / "stage",

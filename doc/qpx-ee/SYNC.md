@@ -78,7 +78,7 @@ spin period are called congruent spins. Because the writer has no earlier
 view of its own write, congruent spins on one bit exit on the same tick.
 
 The simulation contains two links with this contract: `IdealLink`
-(`srcs/qpx-ee/src/main/scala/qpx/Link.scala`) in the engine test benches
+(`srcs/qpx-ee/scala/src/main/scala/qpx/Link.scala`) in the engine test benches
 and the `qpxlink` module (`srcs/qpx-vsim/qpxlink.c`) in the system
 simulation. Both are a fixed delay, and both require D_pub of at least 2.
 
@@ -180,7 +180,7 @@ and does not arrive again, and the remaining units spin at the entry
 barrier. The `shots` demo (`configs/demo/demos/qas/shots.qas`) is the
 executable form: the body is 60 ticks longer on one unit and each shot
 absorbs the difference. The system test
-(`srcs/qpx-ee/src/main/scala/qpx/sim/SystemSim.scala`) arms it with three
+(`srcs/qpx-ee/scala/src/main/scala/qpx/sim/SystemSim.scala`) arms it with three
 shots and asserts that each unit commits three results and that both units
 halt after the same number of cycles.
 
@@ -330,7 +330,7 @@ two pulses fire on one tick without runtime negotiation.
 
 Lowering adds the reset, the barriers, the `shot` and the halt to the
 listing ([ASM.md](ASM.md)). The system test
-(`srcs/qpx-ee/src/main/scala/qpx/sim/SystemSim.scala`) runs the lowered
+(`srcs/qpx-ee/scala/src/main/scala/qpx/sim/SystemSim.scala`) runs the lowered
 program on two units with D_pub = 100 and scripted heralds, three rounds
 in region A and four in region B. It asserts that each unit fires exactly
 one join pulse and that both join pulses fire on the same tick.

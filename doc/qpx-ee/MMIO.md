@@ -4,7 +4,7 @@ The register window of the execution engine, as the control processor of a
 unit addresses it at `QPX_BASE` (`0xf2000000`, a Wishbone slave on the SoC
 bus). All registers are 32-bit words at the byte offsets below.
 
-The `Qpx` object in `srcs/qpx-ee/src/main/scala/qpx/Qpx.scala` defines the
+The `Qpx` object in `srcs/qpx-ee/scala/src/main/scala/qpx/Qpx.scala` defines the
 offsets. `qpx-gen cheaders` emits `qpx_regs.h` from that object, and qpxd
 includes the header. This document is a hand-written copy of that
 definition.

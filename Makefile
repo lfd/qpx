@@ -51,7 +51,7 @@ endif
 # Holds the active system; its mtime moves only when the system changes.
 SYSTEM_STAMP := $(BUILD_DIR)/.system
 
-QPX_SRC := srcs/qpx-ee
+QPX_SRC := srcs/qpx-ee/scala
 QPX_DIR := $(BUILD_DIR)/qpx
 QPX_V    := $(QPX_DIR)/verilog
 QPX_DTS  := $(QPX_DIR)/qpx.dtsi
