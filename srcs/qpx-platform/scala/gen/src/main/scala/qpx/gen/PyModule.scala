@@ -2,7 +2,7 @@
 // The Python-module emitter: the registries behind the C headers as the
 // constants the Python tools import.
 
-package qpx
+package qpx.gen
 
 class PyModule(banner : String) {
   private val sb = new StringBuilder

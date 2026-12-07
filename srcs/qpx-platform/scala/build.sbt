@@ -46,6 +46,17 @@ lazy val qab = (project in file("qab"))
     scalacOptions ++= scalacWarnings,
   )
 
+// The emitters of the generated C headers and Python modules: pure Scala.
+lazy val gen = (project in file("gen"))
+  .settings(
+    noDocs,
+    name         := "qpx-gen",
+    version      := "0.1.0",
+    scalaVersion := spinalScalaVersion,
+    target       := file(qpxBuildDir) / "sbt-gen",
+    scalacOptions ++= scalacWarnings,
+  )
+
 // The channel port and the generic simulation components.
 lazy val hw = (project in file("hw"))
   .dependsOn(slot, spinalHdlIdslPlugin, spinalHdlCore, spinalHdlLib)
@@ -62,7 +73,7 @@ lazy val hw = (project in file("hw"))
   )
 
 lazy val root = (project in file("."))
-  .aggregate(slot, qab, hw)
+  .aggregate(slot, qab, gen, hw)
   .settings(
     noDocs,
     name         := "qpx-platform",

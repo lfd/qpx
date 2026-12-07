@@ -6,6 +6,7 @@ package qpx
 
 import spinal.core._
 import qpx.awg.Slot
+import qpx.gen.{CHeader, PyModule}
 import qpx.qab.Format
 import java.nio.file.{Files, Paths}
 

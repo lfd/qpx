@@ -2,7 +2,7 @@
 // The C-header emitter of the generated headers: include guard, aligned
 // define groups, enums and verbatim blocks.
 
-package qpx
+package qpx.gen
 
 class CHeader(guard : String, banner : String) {
   private val sb = new StringBuilder
