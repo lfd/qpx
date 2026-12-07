@@ -4,7 +4,7 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(qpxd)
 
 set(C_GENERIC ../../qpx-platform/c)
-set(QCP_DIR ../../qcp-generic)
+set(QCP_DIR ../../qpx-platform/qcp)
 set(QPX_EE_C ../../qpx-ee/c)
 
 target_sources(app PRIVATE src/main.c src/qpx.c src/qcp.c

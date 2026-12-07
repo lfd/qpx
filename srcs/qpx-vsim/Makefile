@@ -6,7 +6,7 @@ $(error GEN_C is unset; the qpx Makefile exports it)
 endif
 
 # One QCP server and one QAB reader for qpxd and the sim modules alike.
-QCP_DIR   := $(EXTRA_MOD_SRC_DIR)/../qcp-generic
+QCP_DIR   := $(EXTRA_MOD_SRC_DIR)/../qpx-platform/qcp
 C_GENERIC := $(EXTRA_MOD_SRC_DIR)/../qpx-platform/c
 DEC_DIR   := $(EXTRA_MOD_SRC_DIR)/decoder
 CFLAGS += -I$(EXTRA_MOD_SRC_DIR) -I$(QCP_DIR) -I$(GEN_C) \

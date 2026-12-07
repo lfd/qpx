@@ -6,7 +6,7 @@ engine, on port 4223; the host connects to the port `qcp_port` of the system
 configuration ([CONFIG.md](CONFIG.md)). The system has one control channel,
 the endpoint named by `control` in the system configuration. `tools/qpx-ctl`
 is the host-side client. The server half shared by all endpoints is
-`srcs/qcp-generic`.
+`srcs/qpx-platform/qcp`.
 
 ## Terms
 

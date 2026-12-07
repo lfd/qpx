@@ -12,7 +12,7 @@ endif
 
 OBJ_DIR := $(BUILD_DIR)/obj
 C_GENERIC := ../../qpx-platform/c
-QCP_DIR := ../../qcp-generic
+QCP_DIR := ../../qpx-platform/qcp
 QPX_EE_C := .
 
 CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I$(QCP_DIR) -I$(QPX_EE_C) -I$(C_GENERIC) -I$(GEN_C) \

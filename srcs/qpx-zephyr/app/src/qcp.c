@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* qpxd's QCP endpoint. The protocol is the shared server half in
- * srcs/qcp-generic, so what is here is what a unit means by each
+ * srcs/qpx-platform/qcp, so what is here is what a unit means by each
  * operation: the engine behind it, and the words its snapshot is
  * reported in.
  *
