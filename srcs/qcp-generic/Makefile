@@ -12,8 +12,10 @@ endif
 
 OBJ_DIR := $(BUILD_DIR)/obj
 C_GENERIC := ../qpx-platform/c
+QCP_DIR := .
+QPX_EE_C := ../qpx-abi
 
-CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I../qpx-abi -I$(C_GENERIC) -I$(GEN_C) \
+CFLAGS += -Wall -Wextra -Werror -O2 -g -I. -I$(QCP_DIR) -I$(QPX_EE_C) -I$(C_GENERIC) -I$(GEN_C) \
           -MMD -MP
 
 .PHONY: all test clean
@@ -26,14 +28,17 @@ $(OBJ_DIR):
 $(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OBJ_DIR)/qpx_abi.o: ../qpx-abi/qpx_abi.c | $(OBJ_DIR)
+$(OBJ_DIR)/qpx_abi.o: $(QPX_EE_C)/qpx_abi.c | $(OBJ_DIR)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(OBJ_DIR)/qcp_server.o: $(QCP_DIR)/qcp_server.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/qcp-stub: $(addprefix $(OBJ_DIR)/,qcp_server.o qcp_util.o qpx_abi.o qcp-stub.o)
 	$(CC) -o $@ $^
 
 test: all
-	@./test.py $(BUILD_DIR)/qcp-stub
+	@$(QCP_DIR)/test.py $(BUILD_DIR)/qcp-stub
 
 clean:
 	rm -rf $(BUILD_DIR)
