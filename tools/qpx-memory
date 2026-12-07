@@ -802,12 +802,12 @@ def check_lockstep(text):
     where = {}
     for blk in text.split(".unit ")[1:]:
         lines = blk.splitlines()
-        unit = lines[0].strip()
+        unit = lines[0].split()[0]
         at, i, seen = 0, 1, {}
         while i < len(lines):
             line = lines[i].split("#")[0].strip()
             i += 1
-            if not line:
+            if not line or line.startswith("."):
                 continue
             if line.endswith(":"):
                 seen.setdefault(re.sub(r"\d+$", "", line[:-1]), at)
@@ -838,10 +838,12 @@ def check_lead(text):
     """
     label = re.compile(r"^([A-Za-z_]\w*):\s*(.*)$")
     for blk in text.split(".unit ")[1:]:
-        unit = blk.splitlines()[0].strip()
+        unit = blk.splitlines()[0].split()[0]
         raws, labels = [], {}
         for src in blk.splitlines()[1:]:
             line = src.split("#")[0].strip()
+            if line.startswith("."):
+                continue
             while True:
                 m = label.match(line)
                 if not m:
@@ -905,7 +907,7 @@ def qgs(system, plan, tail, head):
     """The program as .qgs text, one block a unit: head, round, tail."""
     out = []
     for unit in sorted(u.id for u in system.units):
-        out.append(f".unit {unit}")
+        out.append(f".unit {unit} qpx-ee")
         for delta, line in head:
             out.append(f"    {delta:<5}{line}")
         out.append(f"qec_round{unit}:")
@@ -919,6 +921,7 @@ def qgs(system, plan, tail, head):
         for _, delta, line in (e for e in tail if e[0] == unit):
             out.append(line if line.endswith(":")
                        else f"    {delta:<5}{line}")
+        out.append(".end")
         out.append("")
     return "\n".join(out)
 

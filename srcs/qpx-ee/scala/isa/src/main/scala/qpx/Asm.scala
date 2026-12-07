@@ -190,6 +190,7 @@ object Asm {
 
   // One .unit block under construction; labels are per unit.
   private class UnitBuf(val unit : Int, val startLine : Int) {
+    var endLine = Option.empty[Int]
     val labels = mutable.LinkedHashMap[String, Int]()
     val raws   = mutable.ArrayBuffer[Raw]()
     // Raw key/value declarations per section, resolved after the label pass.
@@ -226,17 +227,28 @@ object Asm {
       // .unit opens a block; a declaration section belongs to the block it sits in.
       if (s.startsWith(".")) {
         s.split("\\s+").toList match {
-          case ".unit" :: id :: Nil =>
+          case ".unit" :: id :: machine if machine.size <= 1 =>
             val unit = parseNum(id, lineNo)
             if (unit < 0 || unit > Isa.unitMax) err(lineNo,
               s".unit $unit out of range (0..${Isa.unitMax})")
+            machine.find(_ != Qab.machine).foreach(m => err(lineNo,
+              s".unit $unit is for machine '$m', not '${Qab.machine}'"))
             if (blocks.exists(_.unit == unit)) err(lineNo,
               s"duplicate .unit $unit")
             val blk = new UnitBuf(unit, lineNo)
             blocks += blk
             cur = Some(blk); section = None
           case ".unit" :: _ =>
-            err(lineNo, ".unit takes one unit id")
+            err(lineNo, ".unit takes a unit id and a machine")
+          case ".end" :: Nil =>
+            cur match {
+              case Some(blk) => blk.endLine = Some(lineNo)
+              case None if section.contains(".decoder") => ()
+              case None => err(lineNo, ".end outside a .unit or .decoder block")
+            }
+            cur = None; section = None
+          case ".end" :: _ =>
+            err(lineNo, ".end takes no operands")
           case ".profile" :: Nil =>
             val blk = cur.getOrElse(err(lineNo,
               ".profile outside a .unit block"))
@@ -368,7 +380,7 @@ object Asm {
           err(lineNo, s"duplicate $sec key '$key'")
         blk.kvRaw(sec)(key) = (value, lineNo)
       } else if (s.nonEmpty) {
-        val blk = cur.getOrElse(err(lineNo, "code before the first .unit"))
+        val blk = cur.getOrElse(err(lineNo, "code outside a .unit block"))
 
         // Leading labels each name the index of the instruction that follows.
         var more = true
@@ -615,8 +627,8 @@ object Asm {
     // A unit the source leaves out gets a lone halt.
     val idle = (0 until machine.layout.units).filterNot(blocks.map(_.unit).toSet)
     emit(src, blocks, mask, epilogues) + idle.map(u =>
-      s"\n\n.unit $u\n    halt            # idle board: defined to halt\n" +
-      s".meta\nUNIT_MASK = $mask").mkString
+      s"\n\n.unit $u ${Qab.machine}\n    halt            # idle board: defined to halt\n" +
+      s".meta\nUNIT_MASK = $mask\n.end").mkString
   }
 
   // Residues mod P of the fall-through end and of each shalt; None if paths disagree.
@@ -1044,8 +1056,9 @@ object Asm {
     // Generated text, keyed by the 1-based line it precedes.
     val inserts = mutable.Map[Int, Seq[String]]()
     for ((blk, bi) <- blocks.zipWithIndex) {
-      val end  = if (bi + 1 < blocks.size) blocks(bi + 1).startLine - 1
-                 else lines.length
+      val end  = blk.endLine.map(_ - 1).getOrElse(
+                   if (bi + 1 < blocks.size) blocks(bi + 1).startLine - 1
+                   else lines.length)
       val code = epilogues.getOrElse(blk.unit, Seq.empty) :+ ""
       val wav  = renderWaveforms(blk.profs.toSeq) match {
         case Nil   => Seq.empty[String]
@@ -1340,11 +1353,11 @@ object Asm {
       case Some(c) =>
         val container = Qab.read(Files.readAllBytes(Paths.get(c.in)))
         val decs = container.decoders.map(d =>
-          s".decoder ${d.segment} ${d.model}\n${d.text}")
+          s".decoder ${d.segment} ${d.model}\n${d.text}\n.end")
         println((decs ++ container.units.map { u =>
-          s".unit ${u.unit}\n" +
+          s".unit ${u.unit} ${Qab.machine}\n" +
           disasm(u.words, u.symbols, u.unittest, u.meta, u.profiles,
-                 u.results, u.waves, c.numbered)
+                 u.results, u.waves, c.numbered) + "\n.end"
         }).mkString("\n\n"))
       case None =>
         sys.exit(2)

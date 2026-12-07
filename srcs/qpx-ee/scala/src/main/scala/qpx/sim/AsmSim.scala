@@ -373,7 +373,10 @@ object AsmSim extends App {
           "undef takes 0 operand(s), got 1")
   rejects(".unit 0\nhalt", "a second .unit with the same id",
           "duplicate .unit 0")
-  rejects(".unit", "a .unit with no id", ".unit takes one unit id")
+  rejects(".unit", "a .unit with no id", ".unit takes a unit id and a machine")
+  rejects(".unit 1 qpx-xx", "a .unit for another machine",
+          ".unit 1 is for machine 'qpx-xx', not 'qpx-ee'")
+  rejects(".end 1", "an .end with an operand", ".end takes no operands")
   rejects(".unittest\nLALA = 12", "an unknown .unittest key")
   rejects(".unittest\nPULSES = 1\nPULSES = 2", "a duplicate .unittest key")
   rejects(".unittest\nSTOP_PC = nowhere", "STOP_PC to an undefined label")
