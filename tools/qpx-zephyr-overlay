@@ -104,7 +104,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--csr", required=True, help="the SoC's csr.json")
     p.add_argument("--qpx-dts", required=True,
-                   help="the accelerator's node, from qpx-gen dts")
+                   help="the accelerator's node, from qpx-ee gen dts")
     p.add_argument("--generator", help=f"path to {GEN}; found on PATH if not")
     p.add_argument("--cpu-hz", type=int,
                    help="what to tell the kernel the clock is, which is what "

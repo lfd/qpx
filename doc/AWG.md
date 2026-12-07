@@ -38,7 +38,7 @@ components. The engine side is described in
 
 The declarations are `Slot.scala` (`srcs/qpx-platform/scala/slot`). `tones` is the
 number of resonators of the feedline and is accepted from 1 to 16. The ids
-are an ABI: `qpx-gen cheaders` emits them as `enum qpx_slot_type` in
+are an ABI: `qpx-ee gen cheaders` emits them as `enum qpx_slot_type` in
 `qpx_slots.h`. All four types are simulation components.
 
 ## The channel port
@@ -117,7 +117,7 @@ in the tick of its fire like every other slot. `qpx-memory` schedules the
 capture pulse `tof` after the tone pulse, where `tof` is the time of flight
 of the readout drive channel from `[wiring]` in the layout
 ([CONFIG.md](CONFIG.md)), rounded up to ticks. The reset prologue that
-`qpx-asm lower` generates schedules both pulses in the same tick.
+`qpx-ee asm lower` generates schedules both pulses in the same tick.
 
 The result of a capture is one discriminated bit per selected tone on
 `read.result`. The counterpart supplies the bits and their validity `d_ro`

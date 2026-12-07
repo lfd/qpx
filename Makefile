@@ -55,7 +55,7 @@ QPX_SRC := srcs/qpx-ee/scala
 QPX_DIR := $(BUILD_DIR)/qpx
 QPX_V    := $(QPX_DIR)/verilog
 QPX_DTS  := $(QPX_DIR)/qpx.dtsi
-QPX_GEN := $(QPX_DIR)/stage/bin/qpx-gen
+QPX_EE := $(QPX_DIR)/stage/bin/qpx-ee
 QPX_STAMP := $(QPX_DIR)/.staged
 
 GEN_DIR := $(BUILD_DIR)/generated
@@ -63,7 +63,7 @@ GEN_DIR := $(BUILD_DIR)/generated
 # LiteX runs the sim modules' make, which takes the path from the environment.
 export GEN_C := $(abspath $(GEN_DIR)/c)
 
-# qpx-gen rewrites only outputs whose content changed, so stamps carry the mtime.
+# qpx-ee gen rewrites only outputs whose content changed, so stamps carry the mtime.
 QPX_DTS_STAMP := $(QPX_DIR)/.dts
 QPX_HDR_STAMP := $(GEN_C)/.cheaders
 QPX_PY_STAMP := $(GEN_DIR)/python/.python
@@ -140,7 +140,7 @@ $(SYSTEM_STAMP): FORCE
 	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
 
 $(QPX_DTS_STAMP): $(QPX_SYSTEM) $(SYSTEM_STAMP) $(QPX_STAMP)
-	@$(QPX_GEN) dts --system $(QPX_SYSTEM) -o $(QPX_DTS)
+	@$(QPX_EE) gen dts --system $(QPX_SYSTEM) -o $(QPX_DTS)
 	@touch $@
 
 # The SoC's SDRAM base, where the kernel runs.
@@ -170,7 +170,7 @@ descriptors: tools/qpx-descriptors $(QPX_SYSTEM) $(CSR_JSON)
 	  --out-dir $(SIM_DIR)
 
 $(QPX_PY_STAMP): $(QPX_STAMP)
-	@$(QPX_GEN) python -o $(GEN_DIR)/python/
+	@$(QPX_EE) gen python -o $(GEN_DIR)/python/
 	@touch $@
 
 qpx: $(QPX_STAMP) $(QPX_PY_STAMP)
@@ -195,7 +195,6 @@ qsim: libquantum
 	$(MAKE) -C srcs/qpx-qsim BUILD_DIR=$(abspath $(BUILD_DIR)/qsim) \
 	  LIBQUANTUM=$(abspath $(LIBQUANTUM_DIR))
 
-QPX_ASM   := $(QPX_DIR)/stage/bin/qpx-asm
 QPX_DEMOS := $(QPX_BUNDLE)demos
 
 DEMO_QAS_GEN := $(patsubst $(QPX_DEMOS)/qgs/%.qgs,$(QPX_DIR)/demos/%.qas,$(wildcard $(QPX_DEMOS)/qgs/*.qgs))
@@ -208,7 +207,7 @@ DEMO_QAS_GEN += $(DEMO_GEN:.qgs=.qas)
 DEMO_QAB     += $(DEMO_GEN:.qgs=.qab)
 
 $(DEMO_GEN:.qgs=.qas): $(QPX_DIR)/demos/%.qas: $(QPX_DIR)/demos/%.qgs $(QPX_STAMP)
-	$(QPX_ASM) lower $< --system $(QPX_SYSTEM) -o $@
+	$(QPX_EE) asm lower $< --system $(QPX_SYSTEM) -o $@
 
 .SECONDARY: $(DEMO_QAS_GEN) $(DEMO_GEN)
 
@@ -216,18 +215,18 @@ demos: $(DEMO_QAB)
 
 $(QPX_DIR)/demos/%.qas: $(QPX_DEMOS)/qgs/%.qgs $(QPX_SYSTEM) $(QPX_LAYOUT) $(QPX_CALIB) $(SYSTEM_STAMP) $(QPX_STAMP)
 	@mkdir -p $(dir $@)
-	$(QPX_ASM) lower $< --system $(QPX_SYSTEM) -o $@
+	$(QPX_EE) asm lower $< --system $(QPX_SYSTEM) -o $@
 
 $(QPX_DIR)/demos/%.qab: $(QPX_DIR)/demos/%.qas $(QPX_STAMP)
-	$(QPX_ASM) assemble $< -o $@
+	$(QPX_EE) asm assemble $< -o $@
 
 $(QPX_DIR)/demos/%.qab: $(QPX_DEMOS)/qas/%.qas $(SYSTEM_STAMP) $(QPX_STAMP)
 	@mkdir -p $(dir $@)
-	$(QPX_ASM) assemble $< -o $@
+	$(QPX_EE) asm assemble $< -o $@
 
 # One netlist per variant of unit; an unchanged netlist keeps its mtime.
 qpx-verilog: qpx $(QPX_SYSTEM)
-	$(QPX_GEN) verilog --system $(QPX_SYSTEM) -o $(QPX_V)
+	$(QPX_EE) gen verilog --system $(QPX_SYSTEM) -o $(QPX_V)
 
 .DEFAULT_GOAL := sim
 .PHONY: sim sim-build bitstream load descriptors tftp zephyr qpx qpx-verilog libquantum qsim demos setup qemu clean check-env check-taps tap-create tap-destroy FORCE
@@ -250,7 +249,7 @@ $(CSR_JSON): Makefile $(SIM_SCRIPT) $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) 
 	$(SIM_CMD) --no-compile
 
 $(QPX_HDR_STAMP): $(QPX_SYSTEM) $(QPX_LAYOUT) $(SYSTEM_STAMP) $(QPX_STAMP)
-	@$(QPX_GEN) cheaders --system $(QPX_SYSTEM) -o $(GEN_C)
+	@$(QPX_EE) gen cheaders --system $(QPX_SYSTEM) -o $(GEN_C)
 	@touch $@
 
 setup:

@@ -1,5 +1,5 @@
 # The calibration: waveforms, pulses, gates, and the values of each qubit and
-# edge. The values are illustrative; `qpx-asm lower` resolves gates against it.
+# edge. The values are illustrative; `qpx-ee asm lower` resolves gates against it.
 
 [device]
 name = "sim-example"

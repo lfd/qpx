@@ -85,7 +85,7 @@ def read_json(f_json):
 
 
 def natural_key(name):
-    """Sort q2 before q10: digit runs compare by value, as in qpx-gen."""
+    """Sort q2 before q10: digit runs compare by value, as in qpx-ee gen."""
     return re.sub("[0-9]+",
                   lambda m: m.group().lstrip("0").rjust(9, "0"), name)
 

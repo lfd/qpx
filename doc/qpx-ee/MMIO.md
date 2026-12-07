@@ -5,12 +5,12 @@ unit addresses it at `QPX_BASE` (`0xf2000000`, a Wishbone slave on the SoC
 bus). All registers are 32-bit words at the byte offsets below.
 
 The `Qpx` object in `srcs/qpx-ee/scala/src/main/scala/qpx/Qpx.scala` defines the
-offsets. `qpx-gen cheaders` emits `qpx_ee_regs.h` from that object, and qpxd
+offsets. `qpx-ee gen cheaders` emits `qpx_ee_regs.h` from that object, and qpxd
 includes the header. This document is a hand-written copy of that
 definition.
 
 The window is 64 KiB (`mmio_size` in the unit config). The address width
-is fixed in the netlist, which `qpx-gen verilog --system` generates from
+is fixed in the netlist, which `qpx-ee gen verilog --system` generates from
 the same file, one netlist per variant of unit. The register map is the
 same for every variant. The window is the complete control-plane interface
 of the engine, in one map ([ARCHITECTURE.md](ARCHITECTURE.md)).

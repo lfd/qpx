@@ -7,7 +7,7 @@ package qpx.sim
 
 object QpxTest {
   def main(args : Array[String]) : Unit = {
-    SimUtil.parse(args, "qpx-test")
+    SimUtil.parse(args, "qpx-ee test")
     AsmSim.main(args)
     DelayLineSim.run()
     EngineSim.run()

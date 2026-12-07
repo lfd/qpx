@@ -1,5 +1,5 @@
 # The calibration: waveforms, pulses, gates, and the values of each qubit and
-# edge. The values are illustrative; `qpx-asm lower` resolves gates against it.
+# edge. The values are illustrative; `qpx-ee asm lower` resolves gates against it.
 # t1 and t2 (echo) are the medians of arXiv:2112.03708: 33 and 56 us on the
 # data qubits, 18.5 and 33 us on the measure qubits.
 

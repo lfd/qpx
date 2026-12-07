@@ -73,35 +73,38 @@ lazy val root = (project in file("."))
     Compile / unmanagedResourceDirectories +=
       baseDirectory.value / ".." / ".." / ".." / "configs" / "demo" / "demos",
 
-    // stageTools writes named launcher scripts over the classpath native-packager stages.
+    // stageTools writes the qpx-ee launcher over the classpath native-packager stages.
     Universal / stagingDirectory  := file(qpxBuildDir) / "stage",
     // Suppress the plugin's own scripts.
     Compile / discoveredMainClasses := Nil,
     stageTools := {
       val staged = (Universal / stage).value
-      val bin    = staged / "bin"
-      val tools  = Seq(
-        "qpx-asm"  -> "qpx.Asm",
-        "qpx-gen"  -> "qpx.QpxGen",
-        "qpx-sim"  -> "qpx.sim.EngineSim",
-        "qpx-test" -> "qpx.sim.QpxTest",
-        "qpx-repl" -> "qpx.sim.IsaRepl")
-      for ((cmd, main) <- tools) {
-        val f = bin / cmd
-        // The sim workspace defaults to build/qpx; an existing QPX_BUILD_DIR wins.
-        IO.write(f,
-          s"""#!/bin/sh
-             |here=$$(cd "$$(dirname "$$0")" && pwd)
-             |export QPX_BUILD_DIR="$${QPX_BUILD_DIR:-$$here/../..}"
-             |exec java $javaStack -cp "$$here/../lib/*" $main "$$@"
-             |""".stripMargin)
-        f.setExecutable(true)
-      }
-      streams.value.log.info(s"launchers staged in $bin")
+      val f      = staged / "bin" / "qpx-ee"
+      val cmds   = Seq(
+        "asm"  -> "qpx.Asm",
+        "gen"  -> "qpx.QpxEeGen",
+        "sim"  -> "qpx.sim.EngineSim",
+        "test" -> "qpx.sim.QpxTest",
+        "repl" -> "qpx.sim.IsaRepl")
+      val cases = cmds.map { case (cmd, main) => s"$cmd) main=$main ;;" }.mkString("\n")
+      // The sim workspace defaults to build/qpx; an existing QPX_BUILD_DIR wins.
+      IO.write(f,
+        s"""#!/bin/sh
+           |here=$$(cd "$$(dirname "$$0")" && pwd)
+           |export QPX_BUILD_DIR="$${QPX_BUILD_DIR:-$$here/../..}"
+           |case "$${1:-}" in
+           |$cases
+           |*) echo "usage: qpx-ee {${cmds.map(_._1).mkString("|")}} ..." >&2; exit 2 ;;
+           |esac
+           |shift
+           |exec java $javaStack -cp "$$here/../lib/*" $$main "$$@"
+           |""".stripMargin)
+      f.setExecutable(true)
+      streams.value.log.info(s"launcher staged as $f")
     },
   )
 
-lazy val stageTools = taskKey[Unit]("stage + write the named launcher scripts")
+lazy val stageTools = taskKey[Unit]("stage + write the qpx-ee launcher")
 
 lazy val spinalHdlIdslPlugin = ProjectRef(file(spinalHdlPath), "idslplugin")
 lazy val spinalHdlSim        = ProjectRef(file(spinalHdlPath), "sim")

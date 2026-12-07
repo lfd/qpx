@@ -7,7 +7,7 @@ The QPX Assembly Source (QAS, `.qas`) is the textual form of the ISA
 layout and the calibration of a system and emits a `.qas`.
 
 ```
-prog.qgs ── qpx-asm lower ────→ prog.qas ── qpx-asm assemble ──→ prog.qab
+prog.qgs ── qpx-ee asm lower ────→ prog.qas ── qpx-ee asm assemble ──→ prog.qab
             layout, calibration
 ```
 
@@ -289,7 +289,7 @@ CYCLES  = 16
 ```
 
 The host runner `qpx-ctl` compares the declared keys after a run of one shot.
-`qpx-test` compares them with the golden model and the RTL.
+`qpx-ee test` compares them with the golden model and the RTL.
 
 ### .meta
 
@@ -445,17 +445,17 @@ name on a numeric channel, a `.unit` beyond the unit count of the system and a
 
 ## 9. Tooling
 
-| command                                               | effect                         |
-|-------------------------------------------------------|--------------------------------|
-| `qpx-asm assemble p.qas -o p.qab`                     | writes the container           |
-| `qpx-asm lower p.qgs --system system.toml [-o p.qas]` | lowers a gate schedule         |
-| `qpx-asm disasm p.qab`                                | prints the program as `.qas`   |
-| `qpx-asm disasm -n p.qab`                             | appends the pc to each line    |
+| command                                                  | effect                         |
+|----------------------------------------------------------|--------------------------------|
+| `qpx-ee asm assemble p.qas -o p.qab`                     | writes the container           |
+| `qpx-ee asm lower p.qgs --system system.toml [-o p.qas]` | lowers a gate schedule         |
+| `qpx-ee asm disasm p.qab`                                | prints the program as `.qas`   |
+| `qpx-ee asm disasm -n p.qab`                             | appends the pc to each line    |
 
 The disassembler restores the labels from SYMTAB and re-emits the sections. A
 branch target without a label is printed as a signed offset. The library entry
 points are `Asm.assemble`, `Asm.disasm` and `Asm.lower`. An error is reported
-as `qpx-asm: line N: message`. An error that concerns a whole unit block or
+as `qpx-ee asm: line N: message`. An error that concerns a whole unit block or
 the whole source has no line number.
 
 ## 10. Examples

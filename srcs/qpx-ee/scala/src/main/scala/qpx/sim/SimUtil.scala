@@ -33,7 +33,7 @@ object SimUtil {
   private case class Cli(trace : Boolean = false, wave : Boolean = false,
                          waveName : Option[String] = None)
 
-  def parse(args : Array[String], prog : String = "qpx-sim") : Unit = {
+  def parse(args : Array[String], prog : String = "qpx-ee sim") : Unit = {
     val b = scopt.OParser.builder[Cli]
     import b._
     val cli = scopt.OParser.sequence(

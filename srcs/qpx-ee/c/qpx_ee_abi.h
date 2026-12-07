@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* The engine's C contract that qpx-gen does not generate. */
+/* The engine's C contract that qpx-ee gen does not generate. */
 
 #ifndef QPX_EE_ABI_H
 #define QPX_EE_ABI_H

@@ -56,8 +56,8 @@ paths relative to `system.toml`. The Python reader rejects an unknown key.
 
 - The column gives the requirement of the Python reader, which all tools in
   `tools/` share. A tool that needs an optional file fails without it:
-  `layout` is required by `qpx-gen cheaders`, `qpx-asm lower`, qpx-vsim and
-  the quantum backends, `calib` by `qpx-asm lower`, `coupling` by
+  `layout` is required by `qpx-ee gen cheaders`, `qpx-ee asm lower`, qpx-vsim and
+  the quantum backends, `calib` by `qpx-ee asm lower`, `coupling` by
   `qpx-layout`, and all four files by `qpx-memory`.
 - Latencies are counted in ticks, and `tick_hz` gives the tick its duration.
   A system is one phase-locked clock domain
@@ -256,7 +256,7 @@ The layout binds the roles of every qubit and every coupler to channels.
   a coupler a whole channel.
 - A coupler channel is a `sim_flux` slot. The key of an edge is the pair of
   qubit names joined by a comma, in either order.
-- `qpx-gen cheaders` checks that every reference exists in the variant of
+- `qpx-ee gen cheaders` checks that every reference exists in the variant of
   its unit, that the slot type matches the role, and that no channel or tone
   is bound twice.
 - The qubit register of the system is the set of qubit names in natural
@@ -377,7 +377,7 @@ buffer = 3e-9
 | √iSWAP   | 45     | 0        |
 | Sycamore | 90     | 30       |
 
-`qpx-asm lower` resolves a `.qgs` program against the layout and the
+`qpx-ee asm lower` resolves a `.qgs` program against the layout and the
 calibration and writes the profile table into the lowered `.qas`
 ([qpx-ee/ASM.md](qpx-ee/ASM.md)). The profile records of the container are
 described in [qpx-ee/QAB.md](qpx-ee/QAB.md). `qpx-memory` requires
@@ -436,26 +436,26 @@ with `qpx-memory`.
 The Python tools take `--system <system.toml>` and fall back to
 `$QPX_SYSTEM`, which `make` exports. `qpx-zephyr-overlay` takes no system.
 
-| consumer             | reads                                           | produces                       |
-|----------------------|-------------------------------------------------|--------------------------------|
-| `qpx-layout`         | system, `coupling`                              | a layout                       |
-| `qpx-asm lower`      | system, `layout`, `calib`                       | `.qas` with the profile table  |
-| `qpx-gen verilog`    | system                                          | `qpx_<variant>.v`              |
-| `qpx-gen cheaders`   | system, `layout`                                | the `qpx_*.h` headers          |
-| `qpx-gen dts`        | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
-| `qpx-gen python`     | nothing                                         | `qpx_qab.py`, `qpx_ee_qab.py`  |
-| `qpx-sim`            | system, the netlists                            | `csr.json`, the simulator      |
-| `qpx-board`          | system, one variant's netlist                   | `csr.json`, a bitstream        |
-| qpx-vsim             | system, `layout`, `coupling`, `calib`           | nothing                        |
-| the quantum backends | system, `layout`, `coupling`, `calib`           | nothing                        |
-| `qpx-zephyr-overlay` | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
-| `qpx-descriptors`    | system, `csr.json`                              | identity blobs, preload maps   |
-| `qpx-net`            | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
-| `qpx-ctl`            | system, `layout`                                | nothing                        |
-| `qpx-memory`         | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
-| `qpx-logical`        | system, `--code <code.toml>`                    | nothing                        |
-| `qpx-conf`           | system                                          | one derived fact per key       |
-| the Makefile         | `QPX_CONFIG`, `qpx-conf`                        | output names                   |
+| consumer              | reads                                           | produces                       |
+|-----------------------|-------------------------------------------------|--------------------------------|
+| `qpx-layout`          | system, `coupling`                              | a layout                       |
+| `qpx-ee asm lower`    | system, `layout`, `calib`                       | `.qas` with the profile table  |
+| `qpx-ee gen verilog`  | system                                          | `qpx_<variant>.v`              |
+| `qpx-ee gen cheaders` | system, `layout`                                | the `qpx_*.h` headers          |
+| `qpx-ee gen dts`      | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
+| `qpx-ee gen python`   | nothing                                         | `qpx_qab.py`, `qpx_ee_qab.py`  |
+| `qpx-sim`             | system, the netlists                            | `csr.json`, the simulator      |
+| `qpx-board`           | system, one variant's netlist                   | `csr.json`, a bitstream        |
+| qpx-vsim              | system, `layout`, `coupling`, `calib`           | nothing                        |
+| the quantum backends  | system, `layout`, `coupling`, `calib`           | nothing                        |
+| `qpx-zephyr-overlay`  | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
+| `qpx-descriptors`     | system, `csr.json`                              | identity blobs, preload maps   |
+| `qpx-net`             | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
+| `qpx-ctl`             | system, `layout`                                | nothing                        |
+| `qpx-memory`          | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
+| `qpx-logical`         | system, `--code <code.toml>`                    | nothing                        |
+| `qpx-conf`            | system                                          | one derived fact per key       |
+| the Makefile          | `QPX_CONFIG`, `qpx-conf`                        | output names                   |
 
 The headers are `qpx_ee_regs.h`, `qpx_qab.h`, `qpx_ee_qab.h`, `qpx_slots.h`
 and `qpx_ee_layout.h`. `qpx_qab.h` holds the container format,
@@ -466,11 +466,11 @@ each unit and the qubit bindings of the layout.
 ## The build chain
 
 ```
-system.toml ──→ qpx-gen verilog    ──→ qpx_<variant>.v ──┐
-system.toml ──→ qpx-gen cheaders   ──→ qpx_*.h           │
-system.toml ──→ qpx-gen dts        ──→ qpx.dtsi          │
-                qpx-gen python     ──→ qpx_*qab.py       │
-system.toml ──→ qpx-sim   ←──────────────────────────────┘
+system.toml ──→ qpx-ee gen verilog  ──→ qpx_<variant>.v ──┐
+system.toml ──→ qpx-ee gen cheaders ──→ qpx_*.h           │
+system.toml ──→ qpx-ee gen dts      ──→ qpx.dtsi          │
+                qpx-ee gen python   ──→ qpx_*qab.py       │
+system.toml ──→ qpx-sim   ←───────────────────────────────┘
                     └──→ csr.json, the simulator
 csr.json,
 qpx.dtsi    ──→ qpx-zephyr-overlay ──→ qpx.overlay ──→ west ──→ zephyr.bin

@@ -47,7 +47,7 @@ object Slot {
   // A slot type: its id, the keys it accepts beyond the common ones, and how to build it.
   case class Type(id : Int, keys : Set[String], build : Fields => Slot)
 
-  // Ids are an ABI: qpx-gen emits them as a C enum. Append, never renumber.
+  // Ids are an ABI: qpx-ee gen emits them as a C enum. Append, never renumber.
   val types : Map[String, Type] = Map(
     "sim_xy"     -> Type(0, Set.empty,    f => SimXySlot(f.note)),
     "sim_flux"   -> Type(1, Set.empty,    f => SimFluxSlot(f.note)),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Interactive stepper over the golden model: pc, target, schedule points and
-// state bits, with no RTL. Run: qpx-repl prog.qas (a .qas source or a .qab).
+// state bits, with no RTL. Run: qpx-ee repl prog.qas (a .qas source or a .qab).
 // A state poke takes effect at once and is read at the next schedule point.
 
 package qpx.sim
@@ -23,7 +23,7 @@ object IsaRepl extends App {
     val b = scopt.OParser.builder[Cli]
     import b._
     scopt.OParser.sequence(
-      programName("qpx-repl"),
+      programName("qpx-ee repl"),
       head("step a QPX program (assembly source or assembled binary) on the",
            "golden model; 'h' at the prompt lists commands"),
       arg[String]("<program.qas|.qab>").action((v, c) => c.copy(prog = v)),

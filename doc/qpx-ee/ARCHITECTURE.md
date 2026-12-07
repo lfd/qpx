@@ -102,7 +102,7 @@ profile tables of the container.
 The slot map is the channel complement of a variant of unit: an ordered
 list of slots, each with a component type, fixed at generation time. One
 slot is one engine channel and one delay line. A system declares one or
-more variants, each node names its variant, and `qpx-gen verilog` writes
+more variants, each node names its variant, and `qpx-ee gen verilog` writes
 one netlist per variant ([../CONFIG.md](../CONFIG.md)):
 
 ```toml
@@ -134,7 +134,7 @@ q0 = { unit = 0, xy = "u0.ch0", z = "u0.ch4", ro_o = "u0.ch6/0", ro_i = "u0.ch7/
 "q0,q1" = "u0.ch2"
 ```
 
-The qubit map is not present in the engine. `qpx-asm lower` resolves the
+The qubit map is not present in the engine. `qpx-ee asm lower` resolves the
 symbolic operands of a gate schedule through it and rejects a role that the
 qubit lacks and a channel of another unit ([ASM.md](ASM.md)). A `.qas`
 source names channels by number and is not checked against the slot map.
@@ -146,7 +146,7 @@ raises the bad-opcode fault ([ISA.md](ISA.md)).
 
 ## 5. Programs and loading
 
-`qpx-asm` lowers a gate schedule and assembles a program into a container
+`qpx-ee asm` lowers a gate schedule and assembles a program into a container
 ([ASM.md](ASM.md), [QAB.md](QAB.md)). `qpxd` on the control processor of a
 unit receives the image of that unit ([../QCP.md](../QCP.md)) and writes its
 instructions and its `UNIT_MASK` through the window. The program store
@@ -232,7 +232,7 @@ line is asserted, the control plane reads the value while the line is held
 The examples are hand-written `.qas` sources for the system of
 `configs/demo`: `tick_hz` = 500 MHz, `d_pub = 100`, `d_ro = 100`, `window`
 = 16, with the channels of its `system.toml` and `layout.toml`. Each
-listing assembles with `qpx-asm assemble`. Ticks are relative to T0. The
+listing assembles with `qpx-ee asm assemble`. Ticks are relative to T0. The
 `.profile` sections are omitted, and the profile indices follow one
 convention:
 

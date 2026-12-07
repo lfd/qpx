@@ -408,9 +408,9 @@ object Asm {
     // Symbolic operands and probe, measure and shalt are .qgs forms.
     for (blk <- blocks; r <- blk.raws) {
       if (Seq("probe", "measure", "shalt").exists(opsAt(r.mnem, _) >= 0))
-        err(r.lineNo, s"${r.mnem} is a .qgs form; qpx-asm lower resolves it")
+        err(r.lineNo, s"${r.mnem} is a .qgs form; qpx-ee asm lower resolves it")
       for (op <- r.ops if op.contains('.')) err(r.lineNo,
-        s"'$op' is a .qgs form; qpx-asm lower resolves it")
+        s"'$op' is a .qgs form; qpx-ee asm lower resolves it")
     }
 
     // A declared waveform table is authoritative for its unit's profiles.
@@ -433,7 +433,7 @@ object Asm {
            op <- r.ops.headOption if isNum(op)) {
         val u = parseNum(op, r.lineNo)
         if (!ids(u)) Console.err.println(
-          s"qpx-asm: line ${r.lineNo}: sel $u names no unit of this program " +
+          s"qpx-ee asm: line ${r.lineNo}: sel $u names no unit of this program " +
           s"(${ids.toSeq.sorted.mkString(", ")}); a participant that runs no " +
           s"program is legitimate, a typo is not")
       }
@@ -1273,7 +1273,7 @@ object Asm {
     val b = scopt.OParser.builder[Cli]
     import b._
     scopt.OParser.sequence(
-      programName("qpx-asm"),
+      programName("qpx-ee asm"),
       cmd("assemble")
         .action((_, c) => c.copy(mode = "assemble"))
         .text("assemble a .qas source to a .qab binary")
@@ -1312,12 +1312,12 @@ object Asm {
     try run(args)
     catch {
       case e : java.nio.file.NoSuchFileException =>
-        Console.err.println(s"qpx-asm: ${e.getFile}: no such file")
+        Console.err.println(s"qpx-ee asm: ${e.getFile}: no such file")
         sys.exit(1)
       case e @ (_ : AsmError | _ : ConfigError | _ : java.io.IOException |
                 _ : IllegalArgumentException) =>
         Console.err.println(
-          s"qpx-asm: ${e.getMessage.stripPrefix("requirement failed: ")}")
+          s"qpx-ee asm: ${e.getMessage.stripPrefix("requirement failed: ")}")
         sys.exit(1)
     }
 

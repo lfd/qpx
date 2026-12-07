@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Generator CLI (qpx-gen): what a build derives from a system: the Verilog,
+// Generator CLI (qpx-ee gen): what a build derives from a system: the Verilog,
 // the C headers, the Python registries and the device-tree fragment.
 
 package qpx
@@ -9,10 +9,10 @@ import qpx.awg.Slot
 import qpx.qab.Format
 import java.nio.file.{Files, Paths}
 
-object QpxGen {
+object QpxEeGen {
   // The overlay filling the board's qpx0 node; the __QPX_* placeholders are LiteX's address map.
   def deviceTree(system : Conf) : String =
-    s"""/* Generated from ${system.str("name")} by qpx-gen. Do not edit. */
+    s"""/* Generated from ${system.str("name")} by qpx-ee gen. Do not edit. */
        |
        |&qpx0 {
        |    reg = <__QPX_BASE__ __QPX_SIZE__>;
@@ -24,7 +24,7 @@ object QpxGen {
 
   def regsHeader : String =
     new CHeader("QPX_EE_REGS_H",
-        "Generated from qpx.Qpx by qpx-gen. Do not edit.")
+        "Generated from qpx.Qpx by qpx-ee gen. Do not edit.")
       .defines(Seq("QPX_MAGIC" -> f"0x${Qpx.MAGIC}%08x",
                    "QPX_UNIT_MASK_SIZE" -> f"0x${Qpx.UNIT_MASK_SIZE}%x",
                    "QPX_UNIT_MASK_BITS" -> "(QPX_UNIT_MASK_SIZE * 8)"))
@@ -43,7 +43,7 @@ object QpxGen {
   def slotsHeader : String = {
     val byId = Slot.types.toSeq.sortBy(_._2.id)
     new CHeader("QPX_SLOTS_H",
-        "Generated from qpx.awg.Slot by qpx-gen. Do not edit.")
+        "Generated from qpx.awg.Slot by qpx-ee gen. Do not edit.")
       .enum("qpx_slot_type",
         byId.map { case (k, v) => s"QPX_SLOT_${k.toUpperCase}" -> v.id })
       .raw(("static const char *const qpx_slot_names[] = {" +:
@@ -54,7 +54,7 @@ object QpxGen {
 
   def qabFormatHeader : String =
     new CHeader("QPX_QAB_H",
-        "Generated from qpx.qab.Format by qpx-gen. Do not edit.")
+        "Generated from qpx.qab.Format by qpx-ee gen. Do not edit.")
       .raw("""/* Freestanding consumers define qab_word and qab_half (32- and
              | * 16-bit unsigned) before including this; everyone else gets
              | * the stdint names. */
@@ -104,7 +104,7 @@ object QpxGen {
 
   def qabHeader : String =
     new CHeader("QPX_EE_QAB_H",
-        "Generated from qpx.Qab by qpx-gen. Do not edit.")
+        "Generated from qpx.Qab by qpx-ee gen. Do not edit.")
       .raw("#include \"qpx_qab.h\"")
       .defines(Seq("QAB_MACHINE" -> s""""${Qab.machine}""""))
       .enum("qab_ee_section",
@@ -279,7 +279,7 @@ object QpxGen {
     }
 
     new CHeader("QPX_EE_LAYOUT_H",
-        s"Generated from $path by qpx-gen. Do not edit.")
+        s"Generated from $path by qpx-ee gen. Do not edit.")
       .raw("/* The slot ids below name components from this registry. */\n" +
         "#include \"qpx_slots.h\"")
       .defines(Seq(
@@ -363,7 +363,7 @@ object QpxGen {
 
   // The same registries for the Python tooling.
   def qabFormatPy : String =
-    new PyModule("Generated from qpx.qab.Format by qpx-gen. Do not edit.")
+    new PyModule("Generated from qpx.qab.Format by qpx-ee gen. Do not edit.")
       .consts(Seq(
         "QAB_MAGIC"       -> f"0x${Format.systemMagic}%08x",
         "QAB_UNIT_MAGIC"  -> f"0x${Format.unitMagic}%08x",
@@ -374,7 +374,7 @@ object QpxGen {
       .result
 
   def qabPy : String =
-    new PyModule("Generated from qpx.Qab by qpx-gen. Do not edit.")
+    new PyModule("Generated from qpx.Qab by qpx-ee gen. Do not edit.")
       .raw("from qpx_qab import *  # noqa: F401,F403")
       .consts(Seq("QAB_MACHINE" -> s""""${Qab.machine}""""))
       .extend("SEC_", "SEC_NAME", Qab.chunks)
@@ -390,7 +390,7 @@ object QpxGen {
     val b = scopt.OParser.builder[Cli]
     import b._
     scopt.OParser.sequence(
-      programName("qpx-gen"),
+      programName("qpx-ee gen"),
       opt[String]('s', "system").valueName("<system.toml>")
         .action((v, c) => c.copy(system = Some(v)))
         .text("the machine: it pins the unit config and the layout"),
@@ -475,7 +475,7 @@ object QpxGen {
     catch {
       case e @ (_ : ConfigError | _ : java.io.IOException |
                 _ : IllegalArgumentException) =>
-        Console.err.println(s"qpx-gen: ${e.getMessage}")
+        Console.err.println(s"qpx-ee gen: ${e.getMessage}")
         sys.exit(1)
     }
 

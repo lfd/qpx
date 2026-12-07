@@ -12,7 +12,7 @@ import qpx.awg.SimRoInSlot
 
 object EngineSim {
   def main(args : Array[String]) : Unit = {
-    SimUtil.parse(args, "qpx-sim"); run()
+    SimUtil.parse(args, "qpx-ee sim"); run()
   }
 
   private lazy val u = SimUtil.unit
