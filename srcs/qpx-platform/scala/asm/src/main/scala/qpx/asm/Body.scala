@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // What every machine's unit block shares: labels in front of the code, and
-// the KEY = value sections, .unittest with the container's keys among them.
+// the KEY = value sections, .unittest with the container's keys among them,
+// and the .chunk hexdumps.
 
 package qpx.asm
 
 import scala.collection.mutable
 
 import qpx.qab.{Format, UnitTest}
-import Source.{err, isNum, labelRe, parseNum}
+import Source.{err, isNum, labelRe, parseNum, parseWord}
 
 object Body {
   val unittestKeys : Set[String] = Format.utKeys.map(_._1).toSet
@@ -27,18 +28,45 @@ object Body {
     s
   }
 
-  // One `KEY = value` line of section `sec`, its key one of `keys`.
+  // One `KEY = value` line of section `sec`, its key one of `keys` or, if `numeric`, a number.
   def keyValue(s : String, lineNo : Int, sec : String, keys : Set[String],
-               into : mutable.Map[String, (String, Int)]) : Unit = {
+               into : mutable.Map[String, (String, Int)],
+               numeric : Boolean = false) : Unit = {
     val eq    = s.indexOf('=')
     val key   = if (eq < 0) s.trim else s.take(eq).trim
     val value = if (eq < 0) ""     else s.drop(eq + 1).trim
     if (eq < 0 || key.isEmpty || value.isEmpty || key.contains(' '))
       err(lineNo, s"expected 'KEY = value' in $sec")
-    if (!keys(key)) err(lineNo, s"unknown $sec key '$key' " +
+    if (!keys(key) && !(numeric && isNum(key)))
+      err(lineNo, s"unknown $sec key '$key' " +
       s"(${keys.toSeq.sorted.mkString(", ")})")
     if (into.contains(key)) err(lineNo, s"duplicate $sec key '$key'")
     into(key) = (value, lineNo)
+  }
+
+  // The type of a `.chunk TYPE` directive; the machine defines it.
+  def chunkType(toks : List[String], lineNo : Int) : Int = toks match {
+    case _ :: t :: Nil =>
+      val typ = parseNum(t, lineNo)
+      if (typ < Format.machineBase) err(lineNo,
+        f".chunk 0x$typ%x is not the machine's to define " +
+        f"(0x${Format.machineBase}%x and up)")
+      typ
+    case _ => err(lineNo, ".chunk takes a type")
+  }
+
+  // One hexdump row of a .chunk, its offset where `into` ends, appended to `into`.
+  def hexRow(s : String, lineNo : Int, into : mutable.ArrayBuffer[Byte]) : Unit = {
+    val toks = s.split("\\s+").toList
+    val off  = try Integer.parseInt(toks.head, 16)
+               catch { case _ : NumberFormatException =>
+                 err(lineNo, s"'${toks.head}' is not an offset") }
+    if (off != into.size) err(lineNo, f"offset 0x$off%x, expected 0x${into.size}%x")
+    if (toks.tail.size > 16) err(lineNo, "more than 16 bytes in a row")
+    for (t <- toks.tail) {
+      if (!t.matches("[0-9a-fA-F]{2}")) err(lineNo, s"'$t' is not a byte")
+      into += Integer.parseInt(t, 16).toByte
+    }
   }
 
   // STOP_PC takes a label or a number, FAULT a name of `faults` or a number.
@@ -63,6 +91,16 @@ object Body {
         else err(ln, s"FAULT: unknown fault '$v' " +
           s"(${faults.map(_._1).mkString(", ")})"))
     }
-    UnitTest(stopPc, num("PULSES"), num("CYCLES").map(_.toLong), fault)
+    val other = mutable.LinkedHashMap[Int, Long]()
+    for ((k, (v, ln)) <- raw if isNum(k)) {
+      val key = parseNum(k, ln)
+      if (key < 0) err(ln, s".unittest key $k is negative")
+      Format.utKeys.find(_._2 == key).foreach(n =>
+        err(ln, s".unittest key $k is ${n._1}"))
+      if (other.contains(key)) err(ln, s"duplicate .unittest key '$k'")
+      other(key) = parseWord(v, ln)
+    }
+    UnitTest(stopPc, num("PULSES"), num("CYCLES").map(_.toLong), fault,
+             other.toSeq)
   }
 }

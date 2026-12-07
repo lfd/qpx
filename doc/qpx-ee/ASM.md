@@ -82,6 +82,8 @@ section    = ".unittest"   { key "=" value }
            | ".profile"    { profrow }
            | ".waveforms"  { word }
            | ".result"     { "l" digit { digit } word }
+           | ".chunk"      number { hexrow }
+hexrow     = offset { byte }, at most 16 bytes
 key        = word
 value      = the rest of the line, not empty
 profrow    = number number type { field } [ '"' note '"' ]
@@ -245,6 +247,7 @@ A target is a label or a signed offset in instructions relative to the branch
 | `.profile`         | the profile table of the unit         | PROFILES, PROFILE_NOTES, WAVEFORMS |
 | `.waveforms`       | the waveform table of the unit        | WAVEFORMS                          |
 | `.result`          | the result map of the unit            | RESULTMAP                          |
+| `.chunk T`         | a hexdump of a chunk of type T        | T                                  |
 
 The layouts of the generic chunks are given in [../QAB.md](../QAB.md), those
 of the `qpx-ee` chunks in [QAB.md](QAB.md).
@@ -272,7 +275,8 @@ In a source with several units, a `sel` with a number that is neither a
 
 ### .unittest
 
-The keys and their numbers are defined in [../QAB.md](../QAB.md).
+The keys and their numbers are defined in [../QAB.md](../QAB.md). A key
+without a name is given as its number; the engine does not compare it.
 
 | key       | value                | compared with                |
 |-----------|----------------------|------------------------------|
@@ -354,6 +358,13 @@ the table is the sorted set of the names in the `.profile` rows.
 A row is `lN qubit`: the local bit that stores the measurement of that qubit.
 The host reads the local bits from the RESULT snapshot ([MMIO.md](MMIO.md))
 and names them through this map. A second row for the same bit is rejected.
+
+### .chunk
+
+A machine chunk the engine does not define, carried verbatim, in the form of
+[../QAB.md](../QAB.md): each row is the hex offset of its first byte and up to
+16 bytes. T is 0x80 or more, and the types of the `qpx-ee` chunks are
+rejected. Lowering rejects `.chunk`.
 
 ## 8. The gate schedule
 

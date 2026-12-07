@@ -11,6 +11,8 @@ import scala.collection.mutable
 class AsmError(msg : String) extends Exception(msg)
 
 object Source {
+  val wordMax = 0xffffffffL
+
   val labelRe = """^([A-Za-z_][A-Za-z0-9_]*):(.*)$""".r
   private val numRe = """-?(?:0x[0-9a-fA-F]+|0b[01]+|\d+)""".r
 
@@ -29,6 +31,17 @@ object Source {
       catch { case _ : NumberFormatException =>
         err(lineNo, s"'$t' is not a number") }
     if (neg) -mag else mag
+  }
+
+  def parseWord(t : String, lineNo : Int) : Long = {
+    val v =
+      try if (t.startsWith("0x"))      java.lang.Long.parseLong(t.drop(2), 16)
+          else if (t.startsWith("0b")) java.lang.Long.parseLong(t.drop(2), 2)
+          else t.toLong
+      catch { case _ : NumberFormatException =>
+        err(lineNo, s"'$t' is not a word") }
+    if (v < 0 || v > wordMax) err(lineNo, f"word $t out of range (0..0x$wordMax%x)")
+    v
   }
 
   /** A non-empty line of a block, its comment removed and trimmed. */

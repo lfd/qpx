@@ -69,6 +69,7 @@ lazy val asm = (project in file("asm"))
     scalaVersion := spinalScalaVersion,
     target       := file(qpxBuildDir) / "sbt-asm",
     scalacOptions ++= scalacWarnings,
+    libraryDependencies += "com.github.scopt" %% "scopt" % "4.1.0",
   )
 
 // The channel port and the generic simulation components.

@@ -89,6 +89,7 @@ lazy val root = (project in file("."))
           "test" -> "qpx.sim.QpxTest",
           "repl" -> "qpx.sim.IsaRepl"),
         "qpx" -> Seq(
+          "asm"  -> "qpx.asm.QpxAsm",
           "gen"  -> "qpx.gen.QpxGen"))
       for ((tool, cmds) <- launchers) {
         val f     = staged / "bin" / tool

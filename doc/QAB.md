@@ -121,3 +121,44 @@ does not know.
 | 1   | PULSES  | the expected pulse count |
 | 2   | CYCLES  | the expected run cycles  |
 | 3   | FAULT   | the expected fault code  |
+
+## Source text
+
+`qpx asm disasm` prints a container of any machine as source text in the
+block structure every machine's assembler shares
+(`srcs/qpx-platform/scala/asm`):
+
+```
+.unittest
+CYCLES  = 1000
+
+.decoder 2 lookup
+map text
+.end
+
+.unit 0 qpx-ee
+loop:
+    0x12345678
+    0x9abcdef0
+
+.unittest
+STOP_PC = loop
+PULSES  = 1
+
+.meta
+0x0     = 3
+
+.chunk 0x80
+    0000  00 01 02 03 04 05 06 07  08 09 0a 0b 0c 0d 0e 0f
+.end
+```
+
+`.unit N machine` and `.decoder N model` each open a block that `.end`
+closes. The system's UNITTEST is a `.unittest` section outside them, with
+numeric values. CODE is one 32-bit word per line, SYMTAB the labels in front of the
+words, UNITTEST the `.unittest` section with the names of the keys above and
+any other key as a number, and
+META the `.meta` section with numeric keys. A machine chunk is a `.chunk` of
+its type with a hexdump of its payload. A machine's own assembler, such as
+`qpx-ee asm` ([qpx-ee/ASM.md](qpx-ee/ASM.md)), prints its code and its chunks
+in its own form within the same structure.

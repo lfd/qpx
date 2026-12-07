@@ -38,14 +38,17 @@ case class Chunk(typ : Int, payload : Seq[Byte])
 
 /** The declared expectations of a run; an undeclared field is unchecked. */
 case class UnitTest(stopPc : Option[Int]  = None, pulses : Option[Int] = None,
-                    cycles : Option[Long] = None, fault : Option[Int] = None) {
+                    cycles : Option[Long] = None, fault : Option[Int] = None,
+                    other : Seq[(Int, Long)] = Nil) {
   def isEmpty : Boolean =
-    stopPc.isEmpty && pulses.isEmpty && cycles.isEmpty && fault.isEmpty
+    stopPc.isEmpty && pulses.isEmpty && cycles.isEmpty && fault.isEmpty &&
+    other.isEmpty
   def entries : Seq[(Int, Long)] =
     stopPc.map(v => Format.UT_STOP_PC -> v.toLong).toSeq ++
     pulses.map(v => Format.UT_PULSES -> v.toLong) ++
     cycles.map(v => Format.UT_CYCLES -> v) ++
-    fault.map(v => Format.UT_FAULT -> v.toLong)
+    fault.map(v => Format.UT_FAULT -> v.toLong) ++
+    other
 }
 
 object UnitTest {
@@ -55,7 +58,7 @@ object UnitTest {
       case Format.UT_PULSES  => ut.copy(pulses = Some(v.toInt))
       case Format.UT_CYCLES  => ut.copy(cycles = Some(v))
       case Format.UT_FAULT   => ut.copy(fault  = Some(v.toInt))
-      case _                 => ut
+      case _                 => ut.copy(other = ut.other :+ (k -> v))
     }}
 }
 

@@ -70,7 +70,8 @@ object Qab {
                    meta : Option[Meta] = None,
                    profiles : Seq[Profile] = Nil,
                    results : Seq[(Int, String)] = Nil,
-                   waves : Seq[String] = Nil)   // index = wave id
+                   waves : Seq[String] = Nil,   // index = wave id
+                   chunks : Seq[Chunk] = Nil)   // the machine chunks the engine does not define
 
   /** A whole program: one image per unit, plus the chunks above them. */
   case class Container(units : Seq[Image], unittest : Option[UnitTest] = None,
@@ -261,12 +262,13 @@ object Qab {
     if (img.profiles.exists(_.note.isDefined))
       add(PROFILE_NOTES, noteBytes(img.profiles))
     if (img.results.nonEmpty) add(RESULTMAP, resultBytes(img.results))
+    own ++= img.chunks
 
     UnitImage(machine, img.unit, codeBytes(img.words).toSeq, img.symbols,
               img.unittest, img.meta.map(_.entries).getOrElse(Nil), own.toSeq)
   }
 
-  private def imageOf(u : UnitImage) : Image = {
+  def imageOf(u : UnitImage) : Image = {
     require(u.machine == machine,
       s"qab: unit ${u.unit} is built for machine '${u.machine}', not '$machine'")
     require(u.code.size % 4 == 0, "qab: CODE is not whole words")
@@ -295,7 +297,8 @@ object Qab {
       case p : RoOutProfile => p.copy(note = notes.get((p.ch, p.prof)))
     }
     Image(u.unit, words, u.symbols, u.unittest, meta, noted, results,
-          waves.toSeq.sortBy(_._1).map(_._2))
+          waves.toSeq.sortBy(_._1).map(_._2),
+          u.chunks.filterNot(c => chunks.exists(_._2 == c.typ)))
   }
 
   /** One unit's program as an image of its own: the bytes LOAD ships. */
