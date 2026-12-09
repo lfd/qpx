@@ -24,9 +24,6 @@ QPX_SYSTEM ?= configs/$(QPX_CONFIG)/system.toml
 SIM_SDRAM := MT48LC4M16
 QEMU_RAM_SIZE := 0x01000000
 
-# The sys clock is the system's tick_hz over this. 4 is a board, 1 is cheap.
-QPX_CLK_RATIO ?= 1
-
 # Kernel clock on the verilated CPU.
 ZEPHYR_SIM_CPU_HZ ?= 160000
 
@@ -79,7 +76,6 @@ MAKEFLAGS += -j$(NPROC)
 
 ARGS_sim    := --cpu-type $(CPU_TYPE) --cpu-variant $(CPU_VARIANT) \
                 --with-ethernet \
-                --qpx-clk-ratio $(QPX_CLK_RATIO) \
                 --qpx-vsim $(abspath srcs/qpx-vsim) \
                 --uart-tcp \
                 --sim-speed \

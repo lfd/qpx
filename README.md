@@ -239,7 +239,6 @@ Quantum model
 | `BOARD`             |                              | a `[board.<name>]` of the system; empty selects all boards                    |
 | `QPX_CONFIG`        | `surface17`                  | configuration bundle under `configs/<name>/`                                  |
 | `QPX_SYSTEM`        | `configs/<name>/system.toml` | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/` |
-| `QPX_CLK_RATIO`     | `1`                          | QPX clock as a multiple of the sys clock                                      |
 | `ZEPHYR_SIM_CPU_HZ` | `160000`                     | kernel clock on the verilated CPU                                             |
 | `EXTRA_ARGS`        |                              | extra SoC generator flags, e.g. `--non-interactive --trace`                   |
 | `BUILD_DIR`         | `build`                      | where everything lands                                                        |

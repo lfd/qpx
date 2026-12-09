@@ -159,7 +159,7 @@ class SimSoC(SoCCore):
         # guess would put a wrong second into the kernel's hands.
         if sys_clk_freq is None:
             raise ValueError("SimSoC needs sys_clk_freq; it comes from "
-                             "the system and --qpx-clk-ratio")
+                             "the system")
 
         # CRG --------------------------------------------------------------------------------------
         self.crg = CRG(platform.request("sys_clk", 0))
@@ -382,7 +382,6 @@ def sim_args(parser):
     # Unit count, d_pub, the hub port and the QPX clock come from the system.
     add_system_arg(parser)
     parser.add_argument("--build-dir", default="build", help="Where the engine's netlists are and the simulator lands.")
-    parser.add_argument("--qpx-clk-ratio", type=int, default=4, help="QPX clock as a multiple of the sys clock. The QPX clock is the system's tick_hz, so this is what the sys clock is divided down from it; it also sets the simulation timebase, so every step costs proportionally (default: 4).")
     parser.add_argument("--cpu-hz", type=int, default=None, help="The rate the simulation reaches, which the BIOS counts its waits and timeouts against; the clock of the SoC if unset.")
     parser.add_argument("--qpx-vsim", default=None, help="Directory holding the qpx sim module (see the qpx tree's srcs/qpx-vsim); it is built from there rather than from LiteX.")
 
@@ -462,16 +461,9 @@ def main():
     sim_config.unit_count = unit_count
     sim_config.unit_variant = variant_names
 
-    # The system states the QPX clock (tick_hz), and the ratio says how the
-    # sys clock sits under it. Only the ratio costs simulation time, so it
-    # stays a knob; what the two of them pin is what the CPU is then told it
-    # is, all the way into the DTS. An inexact division would be a sys clock
-    # the system does not describe.
+    # The sys clock of a simulated unit is the QPX clock.
     tick_hz = system.tick_hz
-    if tick_hz % args.qpx_clk_ratio:
-        parser.error(f"tick_hz {tick_hz} is not a multiple of "
-                     f"--qpx-clk-ratio {args.qpx_clk_ratio}")
-    sys_clk_freq = tick_hz // args.qpx_clk_ratio
+    sys_clk_freq = tick_hz
     soc_kwargs["sys_clk_freq"] = sys_clk_freq
 
     def make_platform(idx=0):
