@@ -432,8 +432,8 @@ class SystemConfig:
     QCP_PORT = 4223
     QSIM_SEED = 1
 
-    SIM = ("units", "bridge", "qsim_backend", "qsim_seed")
-    SIM_REQUIRED = ("qsim_backend",)
+    SIM = ("units", "bridge", "qsim_backend", "qsim_seed", "cpu_hz", "sdram")
+    SIM_REQUIRED = ("qsim_backend", "cpu_hz", "sdram")
     SIM_UNIT = ("tap",)
 
     def __init__(self, f_system):
@@ -458,6 +458,8 @@ class SystemConfig:
             require(f"{f_system}: [sim]", self.sim, self.SIM_REQUIRED)
         self.qsim_backend = self._qsim_backend()
         self.qsim_seed = self._qsim_seed()
+        self.sim_cpu_hz = self._sim_whole("cpu_hz", "hertz")
+        self.sim_sdram = self._sim_sdram()
         self.bridge = (Bridge(f"{f_system}: [sim.bridge]", self.sim["bridge"])
                        if self.sim and "bridge" in self.sim else None)
         self.unit = UnitConfig(f"{f_system}: [unit]", self.cfg["unit"])
@@ -624,6 +626,20 @@ class SystemConfig:
             die(f"{self.f_system}: [sim] qsim_seed is a whole number, "
                 f"not {seed!r}")
         return seed
+
+    def _sim_whole(self, key, unit):
+        if self.sim is None:
+            return None
+        return whole(f"{self.f_system}: [sim]", self.sim, key, unit)
+
+    def _sim_sdram(self):
+        if self.sim is None:
+            return None
+        sdram = self.sim["sdram"]
+        if not isinstance(sdram, str) or not sdram:
+            die(f"{self.f_system}: [sim] sdram is the name of a chip, "
+                f"not {sdram!r}")
+        return sdram
 
     def _endpoint(self, cfg, key):
         """`host:port` as (host, port), or None without the key."""

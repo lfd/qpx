@@ -135,6 +135,8 @@ The keys of a simulated system.
 | `qsim_backend` | yes      | address of the quantum backend, `unix:<path>` or           |
 |                |          | `tcp:<host>:<port>` ([QSIM.md](QSIM.md))                   |
 | `qsim_seed`    | no       | seed sent to the quantum backend; default 1                |
+| `cpu_hz`       | yes      | the clock the kernel on the verilated CPU counts against   |
+| `sdram`        | yes      | SDRAM chip of a unit, by its LiteX name; sets `main_ram`   |
 | `units`        | no       | one `{ tap }` per unit, keyed by segment                   |
 | `bridge`       | no       | `{ name, address }` of the host bridge of the taps         |
 

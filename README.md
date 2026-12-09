@@ -237,7 +237,6 @@ each command takes `--help`.
 | `QPX_CONFIG`        | `surface17`                  | configuration bundle under `configs/<name>/`                                  |
 | `QPX_SYSTEM`        | `configs/<name>/system.toml` | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/` |
 | `CPU_TYPE`          | `vexiiriscv`                 | the CPU of a simulated unit: `vexiiriscv` or `qemu`                           |
-| `ZEPHYR_SIM_CPU_HZ` | `160000`                     | kernel clock on the verilated CPU                                             |
 | `EXTRA_ARGS`        |                              | extra SoC generator flags, e.g. `--non-interactive --trace`                   |
 | `BUILD_DIR`         | `build`                      | where everything lands                                                        |
 

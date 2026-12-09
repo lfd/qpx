@@ -104,6 +104,10 @@ latency = 28
 # The address of the quantum backend, the same path as in the other bundles.
 qsim_backend = "unix:/tmp/qpx-qsim.sock"
 qsim_seed = 1
+# What the kernel on the verilated CPU is told its clock is.
+cpu_hz = 160000
+# SDRAM chip of a unit; this one is 16 MiB of main_ram.
+sdram = "MT48LC4M16"
 
 # The host tap of each unit, keyed by its node.
 [sim.units]

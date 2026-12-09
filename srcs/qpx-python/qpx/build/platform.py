@@ -99,20 +99,19 @@ class Sim(Platform):
     PRELOAD = True
     CPUS = {"vexiiriscv": "qpx", "qemu": "rv32"}
 
-    # SDRAM chip of a unit; main_ram is 16 MiB at 32 bits.
-    SDRAM = "MT48LC4M16"
     QEMU_RAM_SIZE = 0x01000000
-    # Kernel clock on the verilated CPU.
-    CPU_HZ = 160000
 
     def __init__(self, tree, system, cpu_type, extra):
         super().__init__(tree, system, "sim")
         if cpu_type not in self.CPUS:
             die(f"no CPU type '{cpu_type}' ({', '.join(self.CPUS)})")
+        if system.sim is None:
+            die(f"{system.f_system}: no [sim] to simulate the system with")
         self.cpu_type = cpu_type
         self.extra = extra
+        # QEMU keeps time by itself; the verilated CPU is told a kernel clock.
         if cpu_type != "qemu":
-            self.cpu_hz = self.CPU_HZ
+            self.cpu_hz = system.sim_cpu_hz
 
     def units(self):
         return self.system.units
@@ -129,8 +128,8 @@ class Sim(Platform):
         if self.cpu_type == "qemu":
             args += ["--integrated-main-ram-size", hex(self.QEMU_RAM_SIZE)]
         else:
-            args += ["--with-sdram", "--sdram-module", self.SDRAM,
-                     "--cpu-hz", self.CPU_HZ]
+            args += ["--with-sdram", "--sdram-module", self.system.sim_sdram,
+                     "--cpu-hz", self.system.sim_cpu_hz]
         return args + self.extra
 
     def soc(self):
