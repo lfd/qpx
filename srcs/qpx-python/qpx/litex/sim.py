@@ -383,6 +383,7 @@ def sim_args(parser):
     add_system_arg(parser)
     parser.add_argument("--build-dir", default="build", help="Where the engine's netlists are and the simulator lands.")
     parser.add_argument("--qpx-clk-ratio", type=int, default=4, help="QPX clock as a multiple of the sys clock. The QPX clock is the system's tick_hz, so this is what the sys clock is divided down from it; it also sets the simulation timebase, so every step costs proportionally (default: 4).")
+    parser.add_argument("--cpu-hz", type=int, default=None, help="The rate the simulation reaches, which the BIOS counts its waits and timeouts against; the clock of the SoC if unset.")
     parser.add_argument("--qpx-vsim", default=None, help="Directory holding the qpx sim module (see the qpx tree's srcs/qpx-vsim); it is built from there rather than from LiteX.")
 
     # UART.
@@ -577,6 +578,8 @@ def main():
             ram = unit.bus.regions["main_ram"]
             unit.add_constant("QPX_IDENTITY_ADDR",
                               ram.origin + ram.size - IDENTITY_PAGE)
+        if args.cpu_hz:
+            unit.add_config("WALL_CLOCK_FREQUENCY", args.cpu_hz)
         sim_config.add_clocker(("sys_clk", i), freq_hz=sys_clk_freq)
         sim_config.add_clocker(("qpx_clk", i), freq_hz=tick_hz)
 

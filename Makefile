@@ -89,7 +89,8 @@ ifeq ($(CPU_TYPE),qemu)
 ARGS_sim     += --integrated-main-ram-size $(QEMU_RAM_SIZE)
 else
 ARGS_sim     += --with-sdram \
-                --sdram-module $(SIM_SDRAM)
+                --sdram-module $(SIM_SDRAM) \
+                --cpu-hz $(ZEPHYR_SIM_CPU_HZ)
 ARGS_overlay := --cpu-hz $(ZEPHYR_SIM_CPU_HZ)
 endif
 
