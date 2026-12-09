@@ -19,14 +19,14 @@ PYTHON     ?= python
 
 BUILD := tools/qpx-build --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
          --cpu-type $(CPU_TYPE) $(if $(BOARD),--board $(BOARD))
-NET   := tools/qpx-net --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR)
 
 QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
 
 .DEFAULT_GOAL := all
-.PHONY: all sim bitstream load help setup qemu clean check-taps tap-create tap-destroy
+.PHONY: all sim bitstream load help setup qemu clean
 
-# all stops short of compiling the simulator; sim compiles and runs it.
+# all stops short of compiling the simulator; sim compiles it, sets up the
+# host network with sudo, runs the simulator and takes the network down.
 all sim bitstream load help:
 	@$(BUILD) $@ -- $(EXTRA_ARGS)
 
@@ -39,12 +39,3 @@ qemu:
 
 clean:
 	rm -rf $(BUILD_DIR)
-
-check-taps:
-	$(NET) status
-
-tap-create:
-	$(NET) create
-
-tap-destroy:
-	$(NET) destroy

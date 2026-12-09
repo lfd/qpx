@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """The host network of a simulated system: a tap per unit on one bridge,
 and a dnsmasq on the bridge that leases each unit its address and serves
@@ -7,26 +6,20 @@ the TFTP root.
 The system's [sim] section names the taps and the bridge. Calls sudo itself.
 """
 
-import argparse
 import getpass
 import grp
 import ipaddress
 import os
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
-from qpx.lib import add_system_arg, die, read_system, say
+from qpx.lib import die, say
 
 
 def exists(dev):
     return Path("/sys/class/net", dev).exists()
-
-
-def bridged(dev):
-    return Path("/sys/class/net", dev, "master").exists()
 
 
 def sudo(*a, check=True):
@@ -105,82 +98,39 @@ def dnsmasq_start(system, f_net, f_tftp):
         f"{len(system.units)} leases, TFTP from {f_tftp}")
 
 
-def status(system, taps, args):
-    missing = [t for t in taps if not bridged(t)]
-    if missing:
-        say(f"{', '.join(missing)} missing or not bridged - run "
-            f"'qpx-net --system {args.system} create' once "
-            f"(shortcut: make tap-create)")
-        return 1
-    say(f"{len(taps)} taps bridged on {system.bridge.name}: {', '.join(taps)}")
-    pids = dnsmasq_pids(args.f_net)
-    if len(pids) != 1:
-        say(f"{len(pids)} dnsmasq on {system.bridge.name} - run "
-            f"'qpx-net --system {args.system} create' "
-            f"(shortcut: make tap-create)")
-        return 1
-    say(f"dnsmasq {pids[0]} on {system.bridge.name}")
-    return 0
+def taps(system):
+    if system.bridge is None:
+        die(f"{system.f_system}: no [sim.bridge] for the taps of the units")
+    names = [u.tap for u in system.units]
+    if None in names:
+        die(f"{system.f_system}: no [sim.units] to name the taps")
+    return names
 
 
-def create(system, taps, args):
+def up(system, f_net, f_tftp):
+    """The bridge, the taps and a fresh dnsmasq; what is there is taken over."""
+    names = taps(system)
     br = system.bridge
-    if exists(br.name):
-        say(f"bridge {br.name} already up")
-    else:
+    if not exists(br.name):
         ip("link", "add", br.name, "type", "bridge")
-        say(f"bridge {br.name} created")
-    for t, u in zip(taps, system.units):
-        if exists(t):
-            say(f"  {t} exists, re-enslaving  (unit {u.id}, {u.ip})")
-        else:
+    for t in names:
+        if not exists(t):
             ip("tuntap", "add", "mode", "tap", "user", getpass.getuser(),
                "name", t)
-            say(f"  {t} created  (unit {u.id}, {u.ip})")
         ip("link", "set", t, "master", br.name)
         ip("link", "set", t, "up")
     ip("addr", "replace", br.address, "dev", br.name)
     ip("link", "set", br.name, "up")
-    say(f"{br.name} up at {br.address}")
-    dnsmasq_stop(args.f_net)
-    dnsmasq_start(system, args.f_net, args.f_tftp)
-    return 0
+    say(f"{br.name} up at {br.address}, {len(names)} taps")
+    dnsmasq_stop(f_net)
+    dnsmasq_start(system, f_net, f_tftp)
 
 
-def destroy(system, taps, args):
-    dnsmasq_stop(args.f_net)
-    for t in taps:
+def down(system, f_net):
+    dnsmasq_stop(f_net)
+    for t in taps(system):
         if exists(t):
             ip("link", "del", t, check=False)
-            say(f"  {t} removed")
     if exists(system.bridge.name):
         ip("link", "del", system.bridge.name, check=False)
-        say(f"bridge {system.bridge.name} removed")
-    return 0
-
-
-def main():
-    p = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    add_system_arg(p)
-    p.add_argument("action", choices=("create", "destroy", "status"))
-    p.add_argument("--build-dir", default="build",
-                   help="where dnsmasq keeps its state and the TFTP root is")
-    args = p.parse_args()
-    args.f_net = Path(args.build_dir) / "sim" / "net"
-    args.f_tftp = Path(args.build_dir) / "sim" / "tftp"
-
-    system = read_system(args.system)
-    if system.bridge is None:
-        die(f"{args.system}: no [sim.bridge]; a system of real boards sits on "
-            f"a network this tool does not get to make")
-    taps = [u.tap for u in system.units]
-    if None in taps:
-        die(f"{args.system}: no [sim.units] to name the taps")
-    return {"status": status, "create": create,
-            "destroy": destroy}[args.action](system, taps, args)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+        say(f"{system.bridge.name} and its taps removed")

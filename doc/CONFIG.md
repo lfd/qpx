@@ -140,9 +140,10 @@ The keys of a simulated system.
 
 `units` has one entry per unit node, and the taps are unique. `address` is
 the address of the host on the bridge with its prefix length, as in
-`10.42.254.254/16`. `qpx-net` creates the taps and the bridge. On the
-bridge, `qpx-net` runs a dnsmasq that leases each unit the address of its
-node by its MAC and serves `build/sim/tftp` over TFTP.
+`10.42.254.254/16`. `qpx-build sim` creates the taps and the bridge before
+it starts the simulator and removes them when it ends. On the bridge it
+runs a dnsmasq that leases each unit the address of its node by its MAC and
+serves `build/sim/tftp` over TFTP.
 
 ## [board.&lt;name&gt;]
 
@@ -450,13 +451,12 @@ whose verbs and steps are the rows named `qpx-build`; `soc`, `overlay` and
 | `qpx-ee gen dts`      | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
 | `qpx-ee gen python`   | nothing                                         | `qpx_ee_qab.py`                |
 | `qpx-build soc`       | system, the netlists                            | `csr.json` of a platform       |
-| `qpx-build sim`       | system, the netlists                            | the simulator                  |
+| `qpx-build sim`       | system, the netlists, `[sim]`                   | host network, the simulator    |
 | `qpx-build bitstream` | system, one variant's netlist                   | a bitstream                    |
 | qpx-vsim              | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends  | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-build overlay`   | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
 | `qpx-build identity`  | system, `csr.json`                              | identity blobs, preload maps   |
-| `qpx-net`             | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
 | `qpx-ctl`             | system, `layout`                                | nothing                        |
 | `qpx-memory`          | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
 | `qpx-logical`         | system, `--code <code.toml>`                    | nothing                        |

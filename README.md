@@ -37,12 +37,9 @@ make sim                                # another
 The console of a unit is on TCP `2000 + <unit id>`, and with
 `--with-uartbone` its bus is on `3000 + <unit id>`.
 
-The units need host networking before anything can reach them:
-
-```
-make tap-create     # TAPs, the qpxbr bridge and its dnsmasq, calls sudo itself
-make check-taps     # what the host side looks like now
-```
+`make sim` gives the units their host network for as long as the simulator
+runs: a TAP per unit, the `qpxbr` bridge and its dnsmasq. It calls sudo for
+that.
 
 ### What is being simulated
 
@@ -104,7 +101,7 @@ system halt` ends the simulation. `build/qpx/demos/` holds the rest, among them
 
 ```
   tools/qpx-ctl ──────┐  QCP to the units, TCP     tools/qpx-build
-                      │                            tools/qpx-net
+                      │
                    ┌──┴──┐
                    │qpxbr│  host bridge
                    └──┬──┘
@@ -208,12 +205,10 @@ they take.
 | target                     | what it does                                                       |
 |----------------------------|--------------------------------------------------------------------|
 | `all`                      | build the tools, the model, the demos, the SoC and Zephyr          |
-| `sim`                      | the same, then compile the simulator and run it                    |
+| `sim`                      | the same, then the host network (root) and the simulator           |
 | `bitstream`                | build Zephyr and the bitstream of `BOARD`, or of every board       |
 | `load`                     | load the bitstream of `BOARD` onto the board                       |
 | `help`                     | list the systems, the boards and the CPU types                     |
-| `tap-create`/`tap-destroy` | host TAPs, the `qpxbr` bridge and its dnsmasq (root)               |
-| `check-taps`               | report what the host network looks like                            |
 | `clean`                    | remove `build/`                                                    |
 
 `tools/qpx-build` is behind these targets. It runs the steps `tools`,

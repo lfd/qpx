@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from qpx.build import net
 from qpx.lib import die, say
 
 NPROC = os.cpu_count() or 1
@@ -136,9 +137,14 @@ class Sim(Platform):
         self.litex("--no-compile")
 
     def start(self):
-        """Compile the simulator and run it."""
+        """Compile the simulator and run it on a host network of its own."""
         images = self.f_dir / "images_{unit}.json"
-        return self.litex("--sdram-init", images, check=False)
+        f_net = self.f_dir / "net"
+        try:
+            net.up(self.system, f_net, self.f_tftp)
+            return self.litex("--sdram-init", images, check=False)
+        finally:
+            net.down(self.system, f_net)
 
 
 class Board(Platform):

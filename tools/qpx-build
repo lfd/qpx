@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from qpx.build import steps
-from qpx.build.platform import Board, Sim, Tree, run
+from qpx.build.platform import Board, Sim, Tree
 from qpx.lib import add_system_arg, die, read_system
 
 VERBS = {
@@ -56,8 +56,6 @@ def do_all(tree, system, args):
 
 def do_sim(tree, system, args):
     sim = build_sim(tree, system, args)
-    run("tools/qpx-net", "--system", system.f_system,
-        "--build-dir", tree.f_build, "status")
     sim.say("start")
     return sim.start()
 
