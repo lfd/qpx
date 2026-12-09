@@ -1,6 +1,6 @@
 /* The unit's control plane, structurally. Everything the build decides -
  * register addresses, interrupt numbers, the RAM, the ISA - comes from the
- * overlay that qpx-zephyr-overlay generates out of the SoC's csr.json;
+ * overlay that qpx-build generates out of the SoC's csr.json;
  * nothing here states an address.
  */
 

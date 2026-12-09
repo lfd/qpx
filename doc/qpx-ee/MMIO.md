@@ -220,7 +220,7 @@ RUN.
 
 At boot qpxd issues RESET, compares `MAGIC`, writes `UNIT_ID` and enables
 both interrupt sources. The identity is not part of the netlist: qpxd
-reads it from the identity block that `qpx-descriptors` writes for each
+reads it from the identity block that the build writes for each
 unit.
 
 A run proceeds as follows. The host commands are those of

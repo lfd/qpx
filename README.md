@@ -30,7 +30,7 @@ started first:
 
 ```
 export QPX_SYSTEM=configs/demo/system.toml  # the model reads the system too
-make qsim && qpx-qsim-libquantum -v     # one terminal
+make && qpx-qsim-libquantum -v          # one terminal
 make sim                                # another
 ```
 
@@ -103,7 +103,7 @@ system halt` ends the simulation. `build/qpx/demos/` holds the rest, among them
 ## Simulation architecture
 
 ```
-  tools/qpx-ctl ──────┐  QCP to the units, TCP     tools/qpx-descriptors
+  tools/qpx-ctl ──────┐  QCP to the units, TCP     tools/qpx-build
                       │                            tools/qpx-net
                    ┌──┴──┐
                    │qpxbr│  host bridge
@@ -148,7 +148,7 @@ Program
 - `.qgs` gate schedule, lowered against the bundle's layout and calibration
   into `.qas`, assembled into a `.qab` container.
 - One container covers the system: one image per unit.
-- `make demos` builds them into `build/qpx/demos/`.
+- `make` builds them into `build/qpx/demos/`.
 
 Unit, instantiated once per `[nodes.N]` entry with a `unit`
 
@@ -201,26 +201,28 @@ Quantum model
 
 ## Targets
 
-`make` on its own builds and runs the simulation.
+`make` on its own builds the simulation and does not run it. The Makefile
+holds the knobs `QPX_CONFIG`, `BOARD` and `CPU_TYPE`; `make help` lists what
+they take.
 
 | target                     | what it does                                                       |
 |----------------------------|--------------------------------------------------------------------|
-| `sim`                      | build the SoC, Zephyr, the demos and the model, then run Verilator |
-| `bitstream`                | build the bitstreams of the system's boards (needs Vivado)         |
+| `all`                      | build the tools, the model, the demos, the SoC and Zephyr          |
+| `sim`                      | the same, then compile the simulator and run it                    |
+| `bitstream`                | build Zephyr and the bitstream of `BOARD`, or of every board       |
 | `load`                     | load the bitstream of `BOARD` onto the board                       |
-| `qpx`                      | build `qpx-ee` and `qpx` into `build/qpx/stage/bin`                |
-| `qpx-verilog`              | generate the engine Verilog into `build/qpx/verilog`               |
-| `demos`                    | assemble the bundle's demo programs into `build/qpx/demos`         |
-| `descriptors`              | per-unit device trees and boot images                              |
-| `zephyr`                   | build the control-plane kernel and its overlay                     |
-| `tftp`                     | the kernel and its `boot.json` in `build/sim/tftp`, for netboot    |
-| `libquantum`               | build the state vector library                                     |
-| `qsim`                     | build the quantum model services (`doc/QSIM.md`)                   |
+| `help`                     | list the systems, the boards and the CPU types                     |
 | `tap-create`/`tap-destroy` | host TAPs, the `qpxbr` bridge and its dnsmasq (root)               |
 | `check-taps`               | report what the host network looks like                            |
 | `clean`                    | remove `build/`                                                    |
 
-`make qpx` stages the launchers `qpx-ee` and `qpx`; each command takes `--help`.
+`tools/qpx-build` is behind these targets. It runs the steps `tools`,
+`generate`, `qsim`, `demos` and `workspace` once, and then `soc`, `overlay`,
+`zephyr`, `tftp` and `identity` for each platform, which is the simulation or
+a board. `tools/qpx-build step zephyr --platform sim` runs one of them.
+
+The build stages the launchers `qpx-ee` and `qpx` into `build/qpx/stage/bin`;
+each command takes `--help`.
 
 | command       | what it does                                                |
 |---------------|-------------------------------------------------------------|
@@ -239,6 +241,7 @@ Quantum model
 | `BOARD`             |                              | a `[board.<name>]` of the system; empty selects all boards                    |
 | `QPX_CONFIG`        | `surface17`                  | configuration bundle under `configs/<name>/`                                  |
 | `QPX_SYSTEM`        | `configs/<name>/system.toml` | the system; follows from `QPX_CONFIG`, set it for a system outside `configs/` |
+| `CPU_TYPE`          | `vexiiriscv`                 | the CPU of a simulated unit: `vexiiriscv` or `qemu`                           |
 | `ZEPHYR_SIM_CPU_HZ` | `160000`                     | kernel clock on the verilated CPU                                             |
 | `EXTRA_ARGS`        |                              | extra SoC generator flags, e.g. `--non-interactive --trace`                   |
 | `BUILD_DIR`         | `build`                      | where everything lands                                                        |

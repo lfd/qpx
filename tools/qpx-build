@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Builds a system: what its platforms share, then each platform.
+
+A platform is the simulation or a [board.<name>] of the system. Arguments
+after -- go to the platform's LiteX target.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+from qpx.build import steps
+from qpx.build.platform import Board, Sim, Tree, run
+from qpx.lib import add_system_arg, die, read_system
+
+VERBS = {
+    "all": "build the simulation, short of compiling the simulator",
+    "sim": "build the simulation and run it",
+    "bitstream": "build the bitstream of a board, or of every board",
+    "load": "load the bitstream of a board",
+    "step": "run one step of the build",
+    "help": "what the knobs take",
+}
+
+
+def check_env():
+    try:
+        import litex  # noqa: F401
+    except ImportError:
+        die("no litex in this Python - enter the dev shell first "
+            "(direnv allow, or: nix develop)")
+
+
+def boards(tree, system, name, extra):
+    if not system.boards:
+        die(f"{system.f_system}: no [board.<name>]")
+    if name is not None and name not in system.boards:
+        die(f"{system.f_system}: no board '{name}' "
+            f"({', '.join(system.boards)})")
+    return [Board(tree, system, b, extra) for n, b in system.boards.items()
+            if name in (None, n)]
+
+
+def build_sim(tree, system, args):
+    sim = Sim(tree, system, args.cpu_type, args.extra)
+    steps.common(tree, system)
+    steps.platform(sim)
+    return sim
+
+
+def do_all(tree, system, args):
+    build_sim(tree, system, args)
+    return 0
+
+
+def do_sim(tree, system, args):
+    sim = build_sim(tree, system, args)
+    run("tools/qpx-net", "--system", system.f_system,
+        "--build-dir", tree.f_build, "status")
+    sim.say("start")
+    return sim.start()
+
+
+def do_bitstream(tree, system, args):
+    steps.common(tree, system)
+    for board in boards(tree, system, args.board, args.extra):
+        steps.platform(board)
+        board.say("bitstream")
+        board.bitstream()
+    return 0
+
+
+def do_load(tree, system, args):
+    if args.board is None:
+        die(f"load needs a board ({', '.join(system.boards)})")
+    boards(tree, system, args.board, args.extra)[0].load()
+    return 0
+
+
+def do_step(tree, system, args):
+    common = [s.__name__ for s in steps.COMMON]
+    platform = [s.__name__ for s in steps.PLATFORM]
+    if args.step in common:
+        steps.common(tree, system, args.step)
+    elif args.step in platform:
+        if args.platform == "sim":
+            p = Sim(tree, system, args.cpu_type, args.extra)
+        else:
+            p = boards(tree, system, args.platform, args.extra)[0]
+        steps.platform(p, args.step)
+    else:
+        die(f"no step '{args.step}' ({', '.join(common + platform)})")
+    return 0
+
+
+def do_help(tree, system, args):
+    configs = sorted(f.parent.name for f in Path("configs").glob("*/system.toml"))
+    print(f"QPX_CONFIG  {' '.join(configs)}")
+    print(f"BOARD       {' '.join(system.boards) or '-'}"
+          f"   ({system.f_system})")
+    print(f"CPU_TYPE    {' '.join(Sim.CPUS)}")
+    print()
+    for verb in ("all", "sim", "bitstream", "load"):
+        target = "make" if verb == "all" else f"make {verb}"
+        print(f"{target:<15} {VERBS[verb]}")
+    return 0
+
+
+def main():
+    argv = sys.argv[1:]
+    extra = []
+    if "--" in argv:
+        at = argv.index("--")
+        argv, extra = argv[:at], argv[at + 1:]
+
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="verbs:\n" + "\n".join(f"  {v:<10} {d}"
+                                      for v, d in VERBS.items()))
+    add_system_arg(p)
+    p.add_argument("--build-dir", default="build")
+    p.add_argument("--board", help="a [board.<name>] of the system; "
+                                   "every board if unset")
+    p.add_argument("--cpu-type", default="vexiiriscv", choices=list(Sim.CPUS),
+                   help="the CPU of a simulated unit")
+    p.add_argument("--platform", default="sim",
+                   help="the platform a step runs for: sim or a board")
+    p.add_argument("verb", choices=list(VERBS), metavar="verb")
+    p.add_argument("step", nargs="?", help="the step, for the verb step")
+    args = p.parse_args(argv)
+    args.extra = extra
+    if (args.verb == "step") != (args.step is not None):
+        p.error("the verb step takes the name of a step, and no other does")
+
+    system = read_system(args.system)
+    tree = Tree(args.build_dir)
+    if args.verb != "help":
+        check_env()
+    try:
+        return globals()[f"do_{args.verb}"](tree, system, args)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

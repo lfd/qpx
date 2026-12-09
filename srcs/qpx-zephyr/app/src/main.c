@@ -4,7 +4,7 @@
  * then DHCP, and then answers QCP for the engine.
  *
  * The blob sits in the page right past this image's RAM, which the overlay
- * withheld from the devicetree; qpx-descriptors wrote it there through the
+ * withheld from the devicetree; the build wrote it there through the
  * loader. Identity arrives at boot, over the slot, never from the board.
  */
 

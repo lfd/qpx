@@ -713,3 +713,7 @@ def main():
         for proc in [qemu_proc, socat_proc]:
             if proc is not None and proc.poll() is None:
                 proc.terminate()
+
+
+if __name__ == "__main__":
+    main()

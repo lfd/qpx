@@ -1,14 +1,11 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Builds the bitstreams of the boards a system names, and loads one.
+"""One board of a system through the LiteX target of its type.
 
-Options this tool does not know go to the LiteX target of the board, as
---build and --load do.
+Options this module does not know go to the target, as --build and --load do.
 """
 
 import argparse
 import importlib
-import subprocess
 import sys
 from pathlib import Path
 
@@ -20,28 +17,13 @@ def main():
         description=__doc__, allow_abbrev=False,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     add_system_arg(p)
-    p.add_argument("--board", help="a [board.<name>] of the system; "
-                                   "every board if unset")
+    p.add_argument("--board", required=True,
+                   help="a [board.<name>] of the system")
     p.add_argument("--build-dir", default="build",
-                   help="where the netlists are and the boards land")
+                   help="where the netlists are and the board lands")
     args, rest = p.parse_known_args()
 
     system = read_system(args.system)
-    if not system.boards:
-        die(f"{args.system}: no [board.<name>]")
-
-    # LiteX builds one SoC per process.
-    if args.board is None:
-        if "--load" in rest:
-            die(f"--load needs --board ({', '.join(system.boards)})")
-        for name in system.boards:
-            run = subprocess.run([sys.argv[0], "--system", str(args.system),
-                                  "--board", name,
-                                  "--build-dir", args.build_dir, *rest])
-            if run.returncode:
-                return run.returncode
-        return 0
-
     board = system.boards.get(args.board)
     if board is None:
         die(f"{args.system}: no board '{args.board}' "

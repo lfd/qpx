@@ -43,7 +43,7 @@ mmio_size = 65536
 7 = { type = "sim_ro_in",  tones = 2, note = "capture" }
 
 # The node on each segment of the mirror; `unit` names the variant of a unit.
-# A unit's node is its id; qpx-descriptors writes `ip` and `mac` into its SDRAM.
+# A unit's node is its id; its identity record carries `mac`, DHCP leases `ip`.
 [nodes.0]
 unit = "2q2c"
 ip   = "10.42.0.0"

@@ -9,7 +9,7 @@ from qpx.lib import die, say
 try:
     import qpx_ee_qab as QAB
 except ImportError:
-    die("qpx_ee_qab.py has not been generated; run 'make qpx'")
+    die("qpx_ee_qab.py has not been generated; run 'make'")
 
 
 _UNIT_HEADER = struct.Struct(f"<I{QAB.QAB_MACHINE_LEN}sI")

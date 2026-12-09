@@ -1,28 +1,28 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""The devicetree overlay a Zephyr build needs for this SoC.
+"""The devicetree overlay a Zephyr build needs for a SoC.
 
 The LiteX generator's output, plus the interrupt controller, the machine
 timer, the simulator's finish register, the accelerator's node and a ram0
 that ends before the identity page.
 """
 
-import argparse
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-from qpx.lib import IDENTITY_PAGE, die, note, read_json
+from qpx.lib import IDENTITY_PAGE, die, read_json
 
 # The LiteX generator, an entry point of the install in .venv.
 GEN = "litex_json2dts_zephyr"
 
 
-def generate(f_csr, f_gen):
+def generate(f_csr):
     """The generator's own output."""
+    f_gen = shutil.which(GEN)
+    if f_gen is None:
+        die(f"{GEN} is not on PATH - enter the dev shell first")
     with tempfile.TemporaryDirectory() as tmp:
         f_out = Path(tmp) / "overlay"
         try:
@@ -98,40 +98,17 @@ def without_identity_page(overlay, csr):
     return overlay
 
 
-def main():
-    p = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--csr", required=True, help="the SoC's csr.json")
-    p.add_argument("--qpx-dts", required=True,
-                   help="the accelerator's node, from qpx-ee gen dts")
-    p.add_argument("--generator", help=f"path to {GEN}; found on PATH if not")
-    p.add_argument("--cpu-hz", type=int,
-                   help="what to tell the kernel the clock is, which is what "
-                        "its timeouts are counted against; the SoC's own "
-                        "rate if unset")
-    p.add_argument("-o", "--out", required=True, help="the overlay to write")
-    args = p.parse_args()
-
-    f_gen = args.generator
-    if f_gen is None:
-        f_gen = shutil.which(GEN)
-        if f_gen is None:
-            die(f"{GEN} is not on PATH; pass --generator")
-
-    csr = read_json(args.csr)
-    overlay = with_soc_nodes(generate(args.csr, f_gen), csr)
-    overlay = with_qpx(overlay, csr, args.qpx_dts)
+def write(f_csr, f_dts, f_out, cpu_hz=None):
+    """The overlay of the SoC in f_csr, with the accelerator's node f_dts."""
+    csr = read_json(f_csr)
+    overlay = with_soc_nodes(generate(f_csr), csr)
+    overlay = with_qpx(overlay, csr, f_dts)
     overlay = without_identity_page(overlay, csr)
-    if args.cpu_hz:
+    if cpu_hz:
         # Zephyr derives its tick rate from the timebase of cpu@0.
-        overlay += f'&cpu0 {{\n    timebase-frequency = <{args.cpu_hz}>;\n}};\n'
-    Path(args.out).write_text(overlay)
-
-    note(f"{args.out}" + (f", kernel clock {args.cpu_hz} Hz"
-                          if args.cpu_hz else ""))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+        overlay += f'&cpu0 {{\n    timebase-frequency = <{cpu_hz}>;\n}};\n'
+    # An unchanged overlay keeps its mtime, and with it the kernel's configuration.
+    if f_out.exists() and f_out.read_text() == overlay:
+        return
+    f_out.parent.mkdir(parents=True, exist_ok=True)
+    f_out.write_text(overlay)

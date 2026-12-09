@@ -425,7 +425,8 @@ The programs in `demos/qas/` are assembled, the gate schedules in
 `demos/qgs/` are lowered against the bundle and then assembled. The results
 are `build/qpx/demos/*.qab`.
 
-The Makefile includes an optional `demos.mk`. The fragment appends the
+`configs/Makefile` holds the rules and includes an optional `demos.mk` of
+the bundle. The fragment appends the
 `.qgs` files it generates to `DEMO_GEN` and provides their rule, using
 `QPX_DIR`, `QPX_SYSTEM`, `QPX_LAYOUT` and `QPX_BUNDLE`.
 `configs/surface17/demos.mk` generates the surface-code memory experiments
@@ -434,7 +435,9 @@ with `qpx-memory`.
 ## Tools and their inputs
 
 The Python tools take `--system <system.toml>` and fall back to
-`$QPX_SYSTEM`, which `make` exports. `qpx-zephyr-overlay` takes no system.
+`$QPX_SYSTEM`. `make` passes the system of `QPX_CONFIG` to `qpx-build`,
+whose verbs and steps are the rows named `qpx-build`; `soc`, `overlay` and
+`identity` are steps and run as `qpx-build step <name>`.
 
 | consumer              | reads                                           | produces                       |
 |-----------------------|-------------------------------------------------|--------------------------------|
@@ -446,18 +449,17 @@ The Python tools take `--system <system.toml>` and fall back to
 | `qpx-ee gen cheaders` | system, `layout`                                | the `qpx_ee_*.h` headers       |
 | `qpx-ee gen dts`      | `name`, `[unit] prog_words`                     | `qpx.dtsi`                     |
 | `qpx-ee gen python`   | nothing                                         | `qpx_ee_qab.py`                |
-| `qpx-sim`             | system, the netlists                            | `csr.json`, the simulator      |
-| `qpx-board`           | system, one variant's netlist                   | `csr.json`, a bitstream        |
+| `qpx-build soc`       | system, the netlists                            | `csr.json` of a platform       |
+| `qpx-build sim`       | system, the netlists                            | the simulator                  |
+| `qpx-build bitstream` | system, one variant's netlist                   | a bitstream                    |
 | qpx-vsim              | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends  | system, `layout`, `coupling`, `calib`           | nothing                        |
-| `qpx-zephyr-overlay`  | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
-| `qpx-descriptors`     | system, `csr.json`                              | identity blobs, preload maps   |
+| `qpx-build overlay`   | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
+| `qpx-build identity`  | system, `csr.json`                              | identity blobs, preload maps   |
 | `qpx-net`             | system, `[sim]`                                 | host taps, bridge, dnsmasq     |
 | `qpx-ctl`             | system, `layout`                                | nothing                        |
 | `qpx-memory`          | system, `coupling`, `layout`, `calib`, `code`   | a memory experiment, `.qgs`    |
 | `qpx-logical`         | system, `--code <code.toml>`                    | nothing                        |
-| `qpx-conf`            | system                                          | one derived fact per key       |
-| the Makefile          | `QPX_CONFIG`, `qpx-conf`                        | output names                   |
 
 Both generators write to `build/generated/c` and `build/generated/python`.
 `qpx gen` writes what the platform defines: `qpx_qab.h` holds the container
@@ -475,23 +477,25 @@ system.toml ──→ qpx-ee gen verilog  ──→ qpx_<variant>.v ──┐
 system.toml ──→ qpx-ee gen cheaders ──→ qpx_ee_*.h        │
 system.toml ──→ qpx-ee gen dts      ──→ qpx.dtsi          │
                 qpx-ee gen python   ──→ qpx_ee_qab.py     │
-system.toml ──→ qpx-sim   ←───────────────────────────────┘
-                    └──→ csr.json, the simulator
+system.toml ──→ soc       ←───────────────────────────────┘
+                    └──→ csr.json
 csr.json,
-qpx.dtsi    ──→ qpx-zephyr-overlay ──→ qpx.overlay ──→ west ──→ zephyr.bin
+qpx.dtsi    ──→ overlay  ──→ qpx.overlay ──→ zephyr ──→ zephyr.bin ──→ tftp
 system.toml,
-csr.json    ──→ qpx-descriptors    ──→ identity_<i>.bin, images_<i>.json
+csr.json    ──→ identity ──→ identity_<i>.bin, images_<i>.json
 ```
 
-- LiteX assigns every address. `qpx-zephyr-overlay` runs the LiteX
+- The lower half runs once per platform, in `build/sim` for the simulation
+  and in `build/<board>` for a board. A board gets no preload maps.
+- LiteX assigns every address. The step `overlay` runs the LiteX
   devicetree generator on `csr.json`, appends the node of `qpx.dtsi` with
   the base address, the size and the interrupt of the engine from
   `csr.json`, and shortens the memory of the kernel by the last page of
   `main_ram`.
 - The kernel image is identical for all units. The identity of a unit is a
-  12-byte record (the magic `QPXU`, id, MAC) that `qpx-descriptors`
+  12-byte record (the magic `QPXU`, id, MAC) that the step `identity`
   derives. The preload map `images_<i>.json` places it in the last page of
   `main_ram`. The BIOS of the unit netboots the kernel under the MAC: its
   address and the TFTP server come from DHCP, the kernel and `boot.json`
-  from `build/sim/tftp`, which `make tftp` fills. qpxd leases the address
-  again.
+  from `build/sim/tftp`, which the step `tftp` fills. qpxd leases the
+  address again.
