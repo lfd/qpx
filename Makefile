@@ -15,27 +15,18 @@ CPU_TYPE ?= vexiiriscv
 # Passed to the LiteX target of the platform.
 EXTRA_ARGS ?=
 BUILD_DIR  ?= build
-PYTHON     ?= python
 
 BUILD := tools/qpx-build --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
          --cpu-type $(CPU_TYPE) $(if $(BOARD),--board $(BOARD))
 
-QEMU_BUILD := srcs/litex/litex/litex/build/sim/qemu/build_qemu_litex.py
-
 .DEFAULT_GOAL := all
-.PHONY: all sim bitstream load help setup qemu clean
+.PHONY: all sim bitstream load help setup clean
 
+# setup is once per checkout: LiteX, QEMU and Zephyr's workspace.
 # all stops short of compiling the simulator; sim compiles it, sets up the
 # host network with sudo, runs the simulator and takes the network down.
-all sim bitstream load help:
+all sim bitstream load help setup:
 	@$(BUILD) $@ -- $(EXTRA_ARGS)
-
-setup:
-	cd srcs/litex && $(PYTHON) litex/litex_setup.py --init --install
-	$(PYTHON) $(QEMU_BUILD) --no-build
-
-qemu:
-	$(PYTHON) $(QEMU_BUILD) --no-clone --no-update --no-patch
 
 clean:
 	rm -rf $(BUILD_DIR)

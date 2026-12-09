@@ -17,7 +17,9 @@ program format, are under `doc/qpx-ee/`.
 direnv allow        # or: nix develop
 ```
 
-LiteX is not provided by Nix. Install it editable into `.venv`, once:
+LiteX, QEMU and Zephyr are not provided by Nix. Once per checkout, this
+installs LiteX editable into `.venv`, builds QEMU and fetches Zephyr's
+workspace:
 
 ```
 make setup
@@ -209,10 +211,11 @@ they take.
 | `bitstream`                | build Zephyr and the bitstream of `BOARD`, or of every board       |
 | `load`                     | load the bitstream of `BOARD` onto the board                       |
 | `help`                     | list the systems, the boards and the CPU types                     |
+| `setup`                    | LiteX, QEMU and Zephyr's workspace, once per checkout              |
 | `clean`                    | remove `build/`                                                    |
 
 `tools/qpx-build` is behind these targets. It runs the steps `tools`,
-`generate`, `qsim`, `demos` and `workspace` once, and then `soc`, `overlay`,
+`generate`, `qsim` and `demos` once, and then `soc`, `overlay`,
 `zephyr`, `tftp` and `identity` for each platform, which is the simulation or
 a board. `tools/qpx-build step zephyr --platform sim` runs one of them.
 

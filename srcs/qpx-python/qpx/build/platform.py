@@ -39,6 +39,8 @@ class Tree:
     SRC_VSIM = Path("srcs/qpx-vsim")
     SRC_LIBQUANTUM = Path("srcs/libquantum")
     DEMOS_MK = Path("configs/Makefile")
+    SRC_LITEX = Path("srcs/litex")
+    QEMU_BUILD = SRC_LITEX / "litex/litex/build/sim/qemu/build_qemu_litex.py"
 
     ZEPHYR_WS = Path("srcs/zephyr")
     ZEPHYR_SRC = ZEPHYR_WS / "zephyr"

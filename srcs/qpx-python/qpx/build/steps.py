@@ -4,7 +4,7 @@
 import json
 import shutil
 import struct
-from pathlib import Path
+import sys
 
 from qpx.build import overlay as dt_overlay
 from qpx.build.platform import make, run
@@ -56,11 +56,18 @@ def demos(tree, system):
          f"SYSTEM_STAMP={tree.f_stamp}")
 
 
-def workspace(tree, system):
-    """Zephyr's west workspace and the Python packages its tree names."""
+def setup(tree):
+    """What a checkout needs once: LiteX, QEMU and Zephyr's workspace."""
+    say("setup: litex")
+    run(sys.executable, "litex/litex_setup.py", "--init", "--install",
+        cwd=tree.SRC_LITEX)
+
+    say("setup: qemu")
+    run(sys.executable, tree.QEMU_BUILD)
+
+    say("setup: zephyr")
     if shutil.which("west") is None:
         run("pip", "install", "west")
-
     # An existing manifest repository is adopted as it is; a fresh clone is pinned.
     if not (tree.ZEPHYR_WS / ".west" / "config").exists():
         shutil.rmtree(tree.ZEPHYR_WS / ".west", ignore_errors=True)
@@ -70,16 +77,20 @@ def workspace(tree, system):
             run("west", "init", "-m", ZEPHYR_MANIFEST_URL, tree.ZEPHYR_WS)
             run("git", "-C", tree.ZEPHYR_SRC, "checkout", "--detach",
                 ZEPHYR_MANIFEST_REV)
-        run("west", "update", cwd=tree.ZEPHYR_WS)
+    run("west", "update", cwd=tree.ZEPHYR_WS)
+    run("pip", "install", "-r",
+        tree.ZEPHYR_SRC / "scripts" / "requirements.txt")
 
-    # A moved tree or a fresh venv reinstalls.
-    f_reqs = Path(".venv/.zephyr-requirements")
-    reqs = list((tree.ZEPHYR_SRC / "scripts").glob("requirements*.txt"))
-    if (not f_reqs.exists()
-            or any(r.stat().st_mtime > f_reqs.stat().st_mtime for r in reqs)):
-        run("pip", "install", "-r",
-            tree.ZEPHYR_SRC / "scripts" / "requirements.txt")
-        f_reqs.touch()
+
+def check(tree):
+    """A build needs what setup leaves behind."""
+    try:
+        import litex  # noqa: F401
+    except ImportError:
+        die("no litex in this Python - enter the dev shell (direnv allow, "
+            "or: nix develop) and run 'make setup'")
+    if not (tree.ZEPHYR_WS / ".west" / "config").exists():
+        die(f"no west workspace in {tree.ZEPHYR_WS} - run 'make setup'")
 
 
 def soc(p):
@@ -143,7 +154,7 @@ def identity(p):
     p.say(f"{len(p.units())} identity blobs, placed at {at:#x}")
 
 
-COMMON = (tools, generate, qsim, demos, workspace)
+COMMON = (tools, generate, qsim, demos)
 PLATFORM = (soc, overlay, zephyr, tftp, identity)
 
 

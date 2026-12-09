@@ -20,16 +20,9 @@ VERBS = {
     "bitstream": "build the bitstream of a board, or of every board",
     "load": "load the bitstream of a board",
     "step": "run one step of the build",
+    "setup": "install LiteX, build QEMU, fetch Zephyr; once per checkout",
     "help": "what the knobs take",
 }
-
-
-def check_env():
-    try:
-        import litex  # noqa: F401
-    except ImportError:
-        die("no litex in this Python - enter the dev shell first "
-            "(direnv allow, or: nix develop)")
 
 
 def boards(tree, system, name, extra):
@@ -99,7 +92,7 @@ def do_help(tree, system, args):
           f"   ({system.f_system})")
     print(f"CPU_TYPE    {' '.join(Sim.CPUS)}")
     print()
-    for verb in ("all", "sim", "bitstream", "load"):
+    for verb in ("all", "sim", "bitstream", "load", "setup"):
         target = "make" if verb == "all" else f"make {verb}"
         print(f"{target:<15} {VERBS[verb]}")
     return 0
@@ -132,10 +125,13 @@ def main():
     if (args.verb == "step") != (args.step is not None):
         p.error("the verb step takes the name of a step, and no other does")
 
-    system = read_system(args.system)
     tree = Tree(args.build_dir)
+    if args.verb == "setup":
+        steps.setup(tree)
+        return 0
+    system = read_system(args.system)
     if args.verb != "help":
-        check_env()
+        steps.check(tree)
     try:
         return globals()[f"do_{args.verb}"](tree, system, args)
     except KeyboardInterrupt:
