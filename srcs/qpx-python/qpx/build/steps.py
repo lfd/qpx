@@ -3,7 +3,6 @@
 
 import json
 import shutil
-import struct
 import sys
 
 from qpx.build import overlay as dt_overlay
@@ -139,14 +138,8 @@ def identity(p):
     base, size = main_ram(p)
     at = base + size - IDENTITY_PAGE
     for u in p.units():
-        try:
-            mac = bytes(int(b, 16) for b in u.mac.split(":"))
-        except (AttributeError, ValueError):
-            mac = b""
-        if len(mac) != 6:
-            die(f"{p.system.f_system}: unit {u.id}: {u.mac!r} is not a MAC")
         f_blob = p.f_dir / f"identity_{u.id}.bin"
-        f_blob.write_bytes(struct.pack("<4sH6s", b"QPXU", u.id, mac))
+        f_blob.write_bytes(u.identity())
         if p.PRELOAD:
             u.images(p.f_dir).write_text(json.dumps({
                 str(f_blob.resolve()): hex(at),

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import struct
 import sys
 import time
 import tomllib
@@ -141,6 +142,16 @@ class Unit:
         self.mac = mac
         self.variant = variant
         self.tap = tap
+
+    def identity(self):
+        """The unit's identity blob: the magic, its id and its MAC."""
+        try:
+            mac = bytes(int(b, 16) for b in self.mac.split(":"))
+        except (AttributeError, ValueError):
+            mac = b""
+        if len(mac) != 6:
+            die(f"unit {self.id}: {self.mac!r} is not a MAC")
+        return struct.pack("<4sH6s", b"QPXU", self.id, mac)
 
     def images(self, f_out_dir):
         return Path(f_out_dir) / f"images_{self.id}.json"
