@@ -99,12 +99,14 @@ address = "10.42.254.254/16"
 
 [board.board0]
 type = "vcu118"
+eb_mac = "02:42:23:02:00:00"
 nodes = [0]
 sys_clk_hz = 125000000
 qpx_clk_hz = 125000000
 
 [board.board1]
 type = "vcu118"
+eb_mac = "02:42:23:02:00:01"
 nodes = [2]
 sys_clk_hz = 125000000
 qpx_clk_hz = 125000000

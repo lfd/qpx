@@ -154,6 +154,7 @@ An entry describes one board: its bitstream and the units it carries.
 | key          | required | meaning                             |
 |--------------|----------|-------------------------------------|
 | `type`       | yes      | the board, `vcu118`                 |
+| `eb_mac`     | yes      | MAC of the board's Etherbone        |
 | `nodes`      | yes      | the unit nodes on the board, a list |
 | `sys_clk_hz` | yes      | clock of the CPU in Hz              |
 | `qpx_clk_hz` | yes      | clock of the engine in Hz           |
@@ -166,6 +167,7 @@ An entry describes one board: its bitstream and the units it carries.
 ```toml
 [board.board0]
 type = "vcu118"
+eb_mac = "02:42:23:02:00:00"
 nodes = [0]
 sys_clk_hz = 125000000
 qpx_clk_hz = 125000000

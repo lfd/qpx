@@ -21,7 +21,8 @@ struct qpx_board_identity {
 	uint8_t magic[4];
 	uint16_t version;
 	uint16_t units;
-	uint32_t crc;	/* CRC-32 of unit[] */
+	uint32_t crc;	/* CRC-32 of all that follows */
+	uint8_t eb_mac[6];
 	struct qpx_unit_identity unit[];
 } __attribute__((packed));
 

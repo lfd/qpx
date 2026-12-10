@@ -134,6 +134,17 @@ class Decoder:
         self.latency = latency
 
 
+def mac_bytes(where, mac):
+    """The six bytes of a MAC written as aa:bb:cc:dd:ee:ff."""
+    try:
+        raw = bytes(int(b, 16) for b in mac.split(":"))
+    except (AttributeError, ValueError):
+        raw = b""
+    if len(raw) != 6:
+        die(f"{where}: {mac!r} is not a MAC")
+    return raw
+
+
 class Unit:
     """One board of the system; the tap is None for a real board."""
 
@@ -146,12 +157,7 @@ class Unit:
 
     def identity(self):
         """The unit's identity blob: the magic, its id and its MAC."""
-        try:
-            mac = bytes(int(b, 16) for b in self.mac.split(":"))
-        except (AttributeError, ValueError):
-            mac = b""
-        if len(mac) != 6:
-            die(f"unit {self.id}: {self.mac!r} is not a MAC")
+        mac = mac_bytes(f"unit {self.id}", self.mac)
         return struct.pack("<4sH6s", b"QPXU", self.id, mac)
 
     def images(self, f_out_dir):
@@ -412,7 +418,7 @@ class Board:
     """[board.<name>]: a board, its bitstream and the units it carries."""
 
     TYPES = ("vcu118",)
-    KEYS = ("type", "nodes", "sys_clk_hz", "qpx_clk_hz")
+    KEYS = ("type", "eb_mac", "nodes", "sys_clk_hz", "qpx_clk_hz")
 
     def __init__(self, where, name, cfg, units):
         reject_unknown(where, cfg, self.KEYS)
@@ -422,6 +428,7 @@ class Board:
         if self.type not in self.TYPES:
             die(f"{where}: no type of board '{self.type}' "
                 f"({', '.join(self.TYPES)})")
+        self.eb_mac = mac_bytes(where, cfg["eb_mac"])
         self.sys_clk_hz = whole(where, cfg, "sys_clk_hz", "hertz")
         self.qpx_clk_hz = whole(where, cfg, "qpx_clk_hz", "hertz")
         self.units = self._units(where, cfg["nodes"], units)
@@ -439,10 +446,10 @@ class Board:
         return [by_id[node] for node in nodes]
 
     def identity(self):
-        """The board's identity record: a header, then the blob of each unit."""
-        units = b"".join(u.identity() for u in self.units)
+        """The board's identity record: a header, Etherbone's MAC, each unit's blob."""
+        body = self.eb_mac + b"".join(u.identity() for u in self.units)
         return struct.pack("<4sHHI", b"QPXB", 1, len(self.units),
-                           zlib.crc32(units)) + units
+                           zlib.crc32(body)) + body
 
 
 class SystemConfig:
