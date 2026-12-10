@@ -529,6 +529,7 @@ def main():
             ram = unit.bus.regions["main_ram"]
             unit.add_constant("QPX_IDENTITY_ADDR",
                               ram.origin + ram.size - IDENTITY_PAGE)
+        unit.add_config("BIOS_PROMPT", "unit")
         if args.cpu_hz:
             unit.add_config("WALL_CLOCK_FREQUENCY", args.cpu_hz)
         sim_config.add_clocker(("sys_clk", i), freq_hz=sys_clk_freq)
