@@ -159,8 +159,7 @@ class Board(Platform):
         self.extra = extra
 
     def units(self):
-        return [u for u in self.system.units
-                if u.variant == self.board.variant]
+        return self.board.units
 
     def litex_args(self):
         return ["--board", self.name, *self.extra]

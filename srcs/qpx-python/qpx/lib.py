@@ -408,12 +408,12 @@ class Bridge:
 
 
 class Board:
-    """[board.<name>]: one bitstream, a board with a unit of one variant."""
+    """[board.<name>]: a board, its bitstream and the units it carries."""
 
     TYPES = ("vcu118",)
-    KEYS = ("type", "variant", "sys_clk_hz", "qpx_clk_hz")
+    KEYS = ("type", "nodes", "sys_clk_hz", "qpx_clk_hz")
 
-    def __init__(self, where, name, cfg, variants):
+    def __init__(self, where, name, cfg, units):
         reject_unknown(where, cfg, self.KEYS)
         require(where, cfg, self.KEYS)
         self.name = name
@@ -421,12 +421,21 @@ class Board:
         if self.type not in self.TYPES:
             die(f"{where}: no type of board '{self.type}' "
                 f"({', '.join(self.TYPES)})")
-        self.variant = cfg["variant"]
-        if self.variant not in variants:
-            die(f"{where}: no variant of unit '{self.variant}' "
-                f"({', '.join(sorted(variants))})")
         self.sys_clk_hz = whole(where, cfg, "sys_clk_hz", "hertz")
         self.qpx_clk_hz = whole(where, cfg, "qpx_clk_hz", "hertz")
+        self.units = self._units(where, cfg["nodes"], units)
+
+    def _units(self, where, nodes, units):
+        """The units on the board; unit i sits on port i."""
+        by_id = {u.id: u for u in units}
+        if not isinstance(nodes, list) or not nodes:
+            die(f"{where}: nodes is not a list of unit nodes")
+        if len(set(nodes)) != len(nodes):
+            die(f"{where}: nodes names a node twice")
+        for node in nodes:
+            if node not in by_id:
+                die(f"{where}: node {node!r} is not a unit")
+        return [by_id[node] for node in nodes]
 
 
 class SystemConfig:
@@ -615,11 +624,17 @@ class SystemConfig:
         return whole(self.f_system, self.cfg, key, unit)
 
     def _boards(self):
-        """The bitstreams of the system, by name."""
+        """The boards of the system, by name."""
         boards = {}
+        seen = {}
         for name, cfg in self.cfg.get("board", {}).items():
             where = f"{self.f_system}: [board.{name}]"
-            boards[name] = Board(where, name, cfg, self.unit.variants)
+            boards[name] = Board(where, name, cfg, self.units)
+            for u in boards[name].units:
+                if u.id in seen:
+                    die(f"{where}: node {u.id} is on board "
+                        f"'{seen[u.id]}' already")
+                seen[u.id] = name
         return boards
 
     def _qsim_backend(self):

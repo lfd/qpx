@@ -8,6 +8,7 @@ from litex.soc.integration.builder import Builder
 from litex_boards.platforms import xilinx_vcu118 as platform
 from litex_boards.targets import xilinx_vcu118 as target
 
+from qpx.lib import die
 from qpx.litex import cpu as qpx_cpu
 from qpx.litex.engine import add_qpx, add_qpx_sources
 
@@ -23,8 +24,9 @@ class UnitSoC(target.BaseSoC):
         self.platform.add_false_path_constraints(self.crg.cd_sys.clk,
                                                  self.cd_qpx.clk)
 
-        add_qpx_sources(self.platform, f_verilog, board.variant)
-        add_qpx(self, system, board.variant, qpx_cd = "qpx")
+        variant = board.units[0].variant
+        add_qpx_sources(self.platform, f_verilog, variant)
+        add_qpx(self, system, variant, qpx_cd = "qpx")
 
 
 def main(system, board, f_verilog):
@@ -33,6 +35,10 @@ def main(system, board, f_verilog):
                                  description = __doc__)
     parser.set_defaults(cpu_type = "vexiiriscv", cpu_variant = "qpx")
     args = parser.parse_args()
+
+    if len(board.units) != 1:
+        die(f"{board.name}: the board carries one unit, "
+            f"nodes names {len(board.units)}")
 
     soc = UnitSoC(system, board, f_verilog, **parser.soc_argdict)
     builder = Builder(soc, **parser.builder_argdict)

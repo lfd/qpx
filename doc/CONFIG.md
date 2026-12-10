@@ -52,7 +52,7 @@ paths relative to `system.toml`. The Python reader rejects an unknown key.
 | `code`     | no       | path of the error-correcting code                            |
 | `qcp_port` | no       | TCP port the host dials on each unit; default 4223           |
 | `sim`      | no       | the keys of the simulation, see `[sim]`                      |
-| `board`    | no       | the bitstreams of the system, see `[board.<name>]`           |
+| `board`    | no       | the boards of the system, see `[board.<name>]`               |
 
 - The column gives the requirement of the Python reader, which all tools in
   `tools/` share. A tool that needs an optional file fails without it:
@@ -149,22 +149,24 @@ serves `build/sim/tftp` over TFTP.
 
 ## [board.&lt;name&gt;]
 
-An entry describes one bitstream: a board that carries one unit.
+An entry describes one board: its bitstream and the units it carries.
 
-| key          | required | meaning                                  |
-|--------------|----------|------------------------------------------|
-| `type`       | yes      | the board, `vcu118`                      |
-| `variant`    | yes      | variant of the unit, of `[unit.variant]` |
-| `sys_clk_hz` | yes      | clock of the CPU in Hz                   |
-| `qpx_clk_hz` | yes      | clock of the engine in Hz                |
+| key          | required | meaning                             |
+|--------------|----------|-------------------------------------|
+| `type`       | yes      | the board, `vcu118`                 |
+| `nodes`      | yes      | the unit nodes on the board, a list |
+| `sys_clk_hz` | yes      | clock of the CPU in Hz              |
+| `qpx_clk_hz` | yes      | clock of the engine in Hz           |
 
-The name is free. The node of a board follows from the identity record in
-its SDRAM, so all boards of one variant run the same bitstream.
+- The name is free.
+- The unit at position i of `nodes` sits on port i of the board. The nodes
+  need not be consecutive.
+- Every node of `nodes` is a unit, and is on one board at most.
 
 ```toml
-[board.vcu118_3q5c]
+[board.board0]
 type = "vcu118"
-variant = "3q5c"
+nodes = [0]
 sys_clk_hz = 125000000
 qpx_clk_hz = 125000000
 ```
