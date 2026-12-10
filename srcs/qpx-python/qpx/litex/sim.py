@@ -29,6 +29,7 @@ from liteeth.mac       import LiteEthMAC
 
 from qpx.litex        import cpu as qpx_cpu
 from qpx.litex.engine import add_qpx, add_qpx_sources, qpx_ro_in_slots
+from qpx.litex.firmware import add_firmware
 from qpx.lib          import IDENTITY_PAGE, add_system_arg, read_system
 
 # IOs ----------------------------------------------------------------------------------------------
@@ -570,6 +571,7 @@ def main():
             ram = unit.bus.regions["main_ram"]
             unit.add_constant("QPX_IDENTITY_ADDR",
                               ram.origin + ram.size - IDENTITY_PAGE)
+            unit.add_constant("ETH_DYNAMIC_IP")
         if args.cpu_hz:
             unit.add_config("WALL_CLOCK_FREQUENCY", args.cpu_hz)
         sim_config.add_clocker(("sys_clk", i), freq_hz=sys_clk_freq)
@@ -676,6 +678,7 @@ def main():
                 )
 
     builder = Builder(soc, **parser.builder_argdict)
+    add_firmware(builder, "unit")
     try:
         builder.build(build=False, run=False)
         for unit in units[1:]:
