@@ -21,6 +21,7 @@ from litedram.frontend.wishbone import LiteDRAMWishbone2Native
 
 from qpx.lib import IDENTITY_PAGE, die
 from qpx.litex.engine import add_qpx, add_qpx_sources
+from qpx.litex.ethernet import add_ethernet
 from qpx.litex.firmware import add_firmware
 
 UNIT_ROM_SIZE = 0x00020000
@@ -121,9 +122,10 @@ def _add_unit_rom(top, units):
     top.submodules += wishbone.Arbiter(buses, top.unit_rom.bus)
 
 
-def add_units(top, units):
-    """Give each unit its reset, the ROM, its window of the top's DRAM and its
-    console."""
+def add_units(top, units, ports, ports_cd):
+    """Give each unit its reset, the ROM, its window of the top's DRAM, its
+    console and its port of the top's switch, whose clock domains ports_cd
+    names."""
     # Bit i holds unit i in reset until the coprocessor lets it go.
     top.units = LiteXModule()
     top.units.hold = CSRStorage(len(units), reset=2**len(units) - 1,
@@ -135,6 +137,10 @@ def add_units(top, units):
         top.specials += AsyncResetSynchronizer(cd,
             ResetSignal("sys") | top.units.hold.storage[i])
         _add_unit_dram(top, unit, i)
+        ram = unit.bus.regions["main_ram"]
+        unit.add_constant("QPX_IDENTITY_ADDR",
+                          ram.origin + ram.size - IDENTITY_PAGE)
+        add_ethernet(unit, ports[i], ports_cd)
         # Unnamed, or the top's CSR scan would take the unit's registers.
         top.submodules += ClockDomainsRenamer(f"unit{i}")(unit)
 

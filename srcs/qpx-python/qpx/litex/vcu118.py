@@ -248,7 +248,7 @@ class BoardSoC(SoCCore):
         self.leds = LedChaser(pads=platform.request_all("user_led"),
                               sys_clk_freq=board.sys_clk_hz)
 
-        add_units(self, units)
+        add_units(self, units, self.ethswitch.ports, "sw")
 
 
 def main(system, board, f_verilog):

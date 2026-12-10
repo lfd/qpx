@@ -99,7 +99,21 @@ static const struct qpx_board_identity *board_identity(void)
 	return board;
 }
 
-/* Every unit gets its record at the end of its RAM, then all are let go. */
+/* The MAC registers of the ports of the switch follow one another. */
+static void port_mac_write(unsigned int port, const uint8_t *mac)
+{
+	unsigned long at;
+
+	at = CSR_ETHSWITCH_PORT0_MAC_ADDR + port * 2 * sizeof(uint32_t);
+	csr_write_simple((uint32_t)mac[0] << 8 | mac[1], at);
+	csr_write_simple((uint32_t)mac[2] << 24 | (uint32_t)mac[3] << 16 |
+			 (uint32_t)mac[4] << 8 | mac[5], at + sizeof(uint32_t));
+}
+
+/*
+ * Every unit gets its record at the end of its RAM and its MAC on its port
+ * of the switch, then all are let go.
+ */
 static void units_up(const struct qpx_board_identity *board)
 {
 	const struct qpx_unit_identity *id;
@@ -112,6 +126,7 @@ static void units_up(const struct qpx_board_identity *board)
 		at = MAIN_RAM_BASE + (i + 1) * QPX_UNIT_RAM_SIZE -
 		     QPX_IDENTITY_PAGE;
 		memcpy((void *)at, id, sizeof(*id));
+		port_mac_write(i, id->mac);
 		printf("units: unit %u is node %u, %02x:%02x:%02x:%02x:%02x:%02x, record at 0x%08lx\n",
 		       i, id->unit, id->mac[0], id->mac[1], id->mac[2],
 		       id->mac[3], id->mac[4], id->mac[5], at);
