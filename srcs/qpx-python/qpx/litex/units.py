@@ -19,7 +19,7 @@ from litex.soc.interconnect.csr import CSR, CSRStatus, CSRStorage
 from litedram.frontend.axi import LiteDRAMAXI2Native
 from litedram.frontend.wishbone import LiteDRAMWishbone2Native
 
-from qpx.lib import die
+from qpx.lib import IDENTITY_PAGE, die
 from qpx.litex.engine import add_qpx, add_qpx_sources
 from qpx.litex.firmware import add_firmware
 
@@ -140,6 +140,8 @@ def add_units(top, units):
     _add_unit_rom(top, units)
     top.unit_console = UnitConsoles([u.uart for u in units], UNIT_LOG_SIZE)
     top.add_constant("QPX_UNITS", len(units))
+    top.add_constant("QPX_UNIT_RAM_SIZE", UNIT_RAM_SIZE)
+    top.add_constant("QPX_IDENTITY_PAGE", IDENTITY_PAGE)
 
 
 class UnitBuilder(Builder):

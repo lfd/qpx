@@ -5,6 +5,8 @@ include $(SOC_DIRECTORY)/software/common.mak
 
 OBJECTS = units.o
 
+CFLAGS += -I$(LIBQPXBOARD_DIRECTORY)/../c
+
 all: libqpxboard.a
 
 libqpxboard.a: $(OBJECTS)
