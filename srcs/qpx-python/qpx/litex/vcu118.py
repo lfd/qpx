@@ -26,11 +26,14 @@ from litespi.phy.generic import LiteSPIXilinxUSPHY
 
 from qpx.lib import die
 from qpx.litex import cpu as qpx_cpu
+from qpx.litex.ethswitch import EthSwitch
 from qpx.litex.units import UnitSoC, add_units, builders
 
 IODELAY_HZ = 500e6
 DRAM_SIZE = 0x40000000
 ETH_PHY_ADDR = 3
+ETHERBONE_MAC = 0x10e2d5000000
+ETHERBONE_IP = "10.0.1.99"
 # The primary flash, as Vivado names it.
 FLASH_PART = "mt25qu01g-spi-x1_x2_x4"
 
@@ -229,6 +232,16 @@ class BoardSoC(SoCCore):
         platform.add_false_path_constraints(self.crg.cd_sys.clk,
                                             self.ethphy.crg.cd_eth_rx.clk,
                                             self.ethphy.crg.cd_eth_tx.clk)
+        # A port per unit, then Etherbone's.
+        self.ethswitch = EthSwitch(self.ethphy,
+                                   [None] * len(units) + [ETHERBONE_MAC],
+                                   board.sys_clk_hz)
+        # A UDP port that takes nothing loses its packets and stalls no other.
+        port = self.ethswitch.ports[len(units)]
+        port.with_store_and_forward = True
+        self.add_etherbone(phy=port, phy_cd="sw",
+                           mac_address=ETHERBONE_MAC, ip_address=ETHERBONE_IP,
+                           with_timing_constraints=False)
 
         self.leds = LedChaser(pads=platform.request_all("user_led"),
                               sys_clk_freq=board.sys_clk_hz)
