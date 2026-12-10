@@ -9,6 +9,7 @@ import struct
 import sys
 import time
 import tomllib
+import zlib
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -436,6 +437,12 @@ class Board:
             if node not in by_id:
                 die(f"{where}: node {node!r} is not a unit")
         return [by_id[node] for node in nodes]
+
+    def identity(self):
+        """The board's identity record: a header, then the blob of each unit."""
+        units = b"".join(u.identity() for u in self.units)
+        return struct.pack("<4sHHI", b"QPXB", 1, len(self.units),
+                           zlib.crc32(units)) + units
 
 
 class SystemConfig:
