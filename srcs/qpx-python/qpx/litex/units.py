@@ -8,6 +8,7 @@ from migen.genlib.resetsync import AsyncResetSynchronizer
 
 from litex.gen import LiteXModule
 from litex.soc.integration.builder import Builder
+from litex.soc.integration.common import get_mem_data
 from litex.soc.integration.soc import SoCRegion
 from litex.soc.integration.soc_core import SoCCore
 from litex.soc.interconnect import wishbone
@@ -16,15 +17,18 @@ from litex.soc.interconnect.csr import CSRStorage
 from litedram.frontend.axi import LiteDRAMAXI2Native
 from litedram.frontend.wishbone import LiteDRAMWishbone2Native
 
+from qpx.lib import die
 from qpx.litex.engine import add_qpx, add_qpx_sources
 
+UNIT_ROM_SIZE = 0x00020000
 UNIT_RAM_SIZE = 0x01000000
 
 
 class UnitSoC(SoCCore):
     def __init__(self, platform, system, board, unit, f_verilog, **kwargs):
+        # The ROM is the board top's, one for all its units.
         SoCCore.__init__(self, platform, board.sys_clk_hz, ident="QPX unit",
-                         **kwargs)
+                         **dict(kwargs, integrated_rom_size=0))
 
         add_qpx_sources(platform, f_verilog, unit.variant)
         add_qpx(self, system, unit.variant, qpx_cd="qpx")
@@ -59,8 +63,21 @@ def _add_unit_dram(top, unit, i):
                                               base_address=base)
 
 
+def _add_unit_rom(top, units):
+    """One ROM holds the BIOS of all units; each reaches it over a bus of its own."""
+    top.unit_rom = wishbone.SRAM(UNIT_ROM_SIZE, read_only=True)
+    buses = []
+    for unit in units:
+        bus = wishbone.Interface(data_width=unit.bus.data_width,
+                                 address_width=32, addressing="word")
+        unit.bus.add_slave(name="rom", slave=bus, region=SoCRegion(
+            origin=unit.mem_map["rom"], size=UNIT_ROM_SIZE, mode="rx"))
+        buses.append(bus)
+    top.submodules += wishbone.Arbiter(buses, top.unit_rom.bus)
+
+
 def add_units(top, units):
-    """Give each unit its reset and its window of the top's DRAM."""
+    """Give each unit its reset, the ROM and its window of the top's DRAM."""
     # Bit i holds unit i in reset until the coprocessor lets it go.
     top.units = LiteXModule()
     top.units.hold = CSRStorage(len(units), reset=2**len(units) - 1,
@@ -75,11 +92,34 @@ def add_units(top, units):
         # Unnamed, or the top's CSR scan would take the unit's registers.
         top.submodules += ClockDomainsRenamer(f"unit{i}")(unit)
 
+    _add_unit_rom(top, units)
+
+
+class UnitBuilder(Builder):
+    """Builds the BIOS of a board's units into the ROM they share."""
+
+    def __init__(self, unit, rom, **kwargs):
+        Builder.__init__(self, unit, **kwargs)
+        self.rom = rom
+
+    def build(self, **kwargs):
+        Builder.build(self, **kwargs)
+        if not self.compile_software:
+            return
+        f_bios = os.path.join(self.software_dir, "bios", "bios.bin")
+        bios = get_mem_data(f_bios, data_width=self.soc.bus.data_width,
+                            endianness=self.soc.cpu.endianness)
+        if len(bios) > self.rom.mem.depth:
+            die(f"the BIOS of a unit has {len(bios)} words, "
+                f"its ROM {self.rom.mem.depth}")
+        self.rom.mem.init = bios
+
 
 def builders(top, unit, parser, f_out):
-    """The unit builds into f_out, the board top beside it into f_out/board."""
+    """A unit builds into f_out for all, the board top beside it into
+    f_out/board."""
     f_board = os.path.join(f_out, "board")
-    unit_builder = Builder(unit, **parser.builder_argdict)
+    unit_builder = UnitBuilder(unit, top.unit_rom, **parser.builder_argdict)
     top_builder = Builder(top, **dict(parser.builder_argdict,
                                       software_dir=f_board,
                                       csr_csv=f"{f_board}/csr.csv",
