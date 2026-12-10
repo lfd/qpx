@@ -27,7 +27,7 @@ static struct qpx engine;
 
 int main(void)
 {
-	const struct identity *id = (const void *)IDENTITY_AT;
+	const struct qpx_unit_identity *id = (const void *)IDENTITY_AT;
 	struct net_linkaddr *ll;
 	struct net_in_addr *ip;
 	struct net_in_addr mask;
@@ -37,7 +37,7 @@ int main(void)
 	printk("qpxd: engine at 0x%lx, identity at %p\n",
 	       (unsigned long)DT_REG_ADDR(DT_NODELABEL(qpx0)), (const void *)id);
 
-	if (memcmp(id->magic, "QPXU", 4) != 0) {
+	if (memcmp(id->magic, QPX_UNIT_MAGIC, sizeof(id->magic)) != 0) {
 		printk("qpxd: no identity at %p, read %02x %02x %02x %02x\n",
 		       (const void *)id, id->magic[0], id->magic[1],
 		       id->magic[2], id->magic[3]);

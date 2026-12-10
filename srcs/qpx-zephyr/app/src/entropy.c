@@ -27,7 +27,7 @@ static int identity_get_entropy(const struct device *dev, uint8_t *buf,
 
 	for (word = 0; len; word++) {
 		h = 0x811c9dc5u ^ word;
-		for (i = 0; i < sizeof(struct identity); i++)
+		for (i = 0; i < sizeof(struct qpx_unit_identity); i++)
 			h = (h ^ id[i]) * 0x01000193u;
 		n = MIN(len, sizeof(h));
 		memcpy(buf, &h, n);
