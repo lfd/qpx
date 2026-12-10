@@ -3,32 +3,41 @@
 
 import os
 
-from migen import ClockDomain, ClockDomainsRenamer, ClockSignal, ResetSignal
+from migen import (Array, ClockDomain, ClockDomainsRenamer, ClockSignal,
+                   ResetSignal, bits_for)
 from migen.genlib.resetsync import AsyncResetSynchronizer
 
 from litex.gen import LiteXModule
+from litex.soc.cores.uart import UART
 from litex.soc.integration.builder import Builder
 from litex.soc.integration.common import get_mem_data
 from litex.soc.integration.soc import SoCRegion
 from litex.soc.integration.soc_core import SoCCore
-from litex.soc.interconnect import wishbone
-from litex.soc.interconnect.csr import CSRStorage
+from litex.soc.interconnect import stream, wishbone
+from litex.soc.interconnect.csr import CSR, CSRStatus, CSRStorage
 
 from litedram.frontend.axi import LiteDRAMAXI2Native
 from litedram.frontend.wishbone import LiteDRAMWishbone2Native
 
 from qpx.lib import die
 from qpx.litex.engine import add_qpx, add_qpx_sources
+from qpx.litex.firmware import add_firmware
 
 UNIT_ROM_SIZE = 0x00020000
 UNIT_RAM_SIZE = 0x01000000
+UNIT_LOG_SIZE = 4096
 
 
 class UnitSoC(SoCCore):
     def __init__(self, platform, system, board, unit, f_verilog, **kwargs):
         # The ROM is the board top's, one for all its units.
         SoCCore.__init__(self, platform, board.sys_clk_hz, ident="QPX unit",
-                         **dict(kwargs, integrated_rom_size=0))
+                         **dict(kwargs, with_uart=False,
+                                integrated_rom_size=0))
+
+        # The console has no pins; the board top takes it into its consoles.
+        self.add_module(name="uart", module=UART())
+        self.irq.add("uart", use_loc_if_exists=True)
 
         add_qpx_sources(platform, f_verilog, unit.variant)
         add_qpx(self, system, unit.variant, qpx_cd="qpx")
@@ -36,6 +45,41 @@ class UnitSoC(SoCCore):
     # The board top builds the gateware, with the unit in it.
     def build(self, *args, **kwargs):
         pass
+
+
+class UnitConsoles(LiteXModule):
+    """The consoles of a board's units, behind one set of registers."""
+
+    def __init__(self, uarts, depth):
+        self.select = CSRStorage(max(1, bits_for(len(uarts) - 1)))
+        self.rxtx = CSR(8)
+        self.rxempty = CSRStatus()
+        self.txfull = CSRStatus()
+
+        fifos = []
+        for i, uart in enumerate(uarts):
+            chosen = self.select.storage == i
+            fifo = stream.SyncFIFO([("data", 8)], depth, buffered=True)
+            self.submodules += fifo
+            fifos.append(fifo)
+            self.comb += [
+                # A unit never waits for its console: what does not fit is dropped.
+                fifo.sink.valid.eq(uart.source.valid),
+                fifo.sink.data.eq(uart.source.data),
+                uart.source.ready.eq(1),
+                # A read of rxtx takes a byte from the buffer of the chosen unit.
+                fifo.source.ready.eq(chosen & self.rxtx.we),
+                # A write to rxtx is a byte for the chosen unit.
+                uart.sink.valid.eq(chosen & self.rxtx.re),
+                uart.sink.data.eq(self.rxtx.r),
+            ]
+
+        sel = self.select.storage
+        self.comb += [
+            self.rxtx.w.eq(Array(f.source.data for f in fifos)[sel]),
+            self.rxempty.status.eq(~Array(f.source.valid for f in fifos)[sel]),
+            self.txfull.status.eq(~Array(u.sink.ready for u in uarts)[sel]),
+        ]
 
 
 def _add_unit_dram(top, unit, i):
@@ -77,7 +121,8 @@ def _add_unit_rom(top, units):
 
 
 def add_units(top, units):
-    """Give each unit its reset, the ROM and its window of the top's DRAM."""
+    """Give each unit its reset, the ROM, its window of the top's DRAM and its
+    console."""
     # Bit i holds unit i in reset until the coprocessor lets it go.
     top.units = LiteXModule()
     top.units.hold = CSRStorage(len(units), reset=2**len(units) - 1,
@@ -93,6 +138,8 @@ def add_units(top, units):
         top.submodules += ClockDomainsRenamer(f"unit{i}")(unit)
 
     _add_unit_rom(top, units)
+    top.unit_console = UnitConsoles([u.uart for u in units], UNIT_LOG_SIZE)
+    top.add_constant("QPX_UNITS", len(units))
 
 
 class UnitBuilder(Builder):
@@ -120,10 +167,12 @@ def builders(top, unit, parser, f_out):
     f_out/board."""
     f_board = os.path.join(f_out, "board")
     unit_builder = UnitBuilder(unit, top.unit_rom, **parser.builder_argdict)
+    add_firmware(unit_builder, "unit")
     top_builder = Builder(top, **dict(parser.builder_argdict,
                                       software_dir=f_board,
                                       csr_csv=f"{f_board}/csr.csv",
                                       csr_json=f"{f_board}/csr.json",
                                       csr_svd=None,
                                       memory_x=None))
+    add_firmware(top_builder, "board")
     return unit_builder, top_builder

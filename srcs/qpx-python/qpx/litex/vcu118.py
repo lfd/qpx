@@ -113,9 +113,8 @@ def main(system, board, f_verilog):
             f"nodes names {len(board.units)}")
 
     platform = xilinx_vcu118.Platform()
-    # The UART of the board is the coprocessor's.
     unit = UnitSoC(platform, system, board, board.units[0], f_verilog,
-                   **dict(parser.soc_argdict, uart_name="stub"))
+                   **parser.soc_argdict)
     top = BoardSoC(platform, board, [unit])
 
     unit_builder, top_builder = builders(top, unit, parser, args.output_dir)
