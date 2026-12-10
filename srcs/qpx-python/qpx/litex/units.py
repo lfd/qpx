@@ -38,6 +38,7 @@ class UnitSoC(SoCCore):
         # The console has no pins; the board top takes it into its consoles.
         self.add_module(name="uart", module=UART())
         self.irq.add("uart", use_loc_if_exists=True)
+        self.add_config("BIOS_PROMPT", "unit")
 
         add_qpx_sources(platform, f_verilog, unit.variant)
         add_qpx(self, system, unit.variant, qpx_cd="qpx")
@@ -139,6 +140,7 @@ def add_units(top, units):
 
     _add_unit_rom(top, units)
     top.unit_console = UnitConsoles([u.uart for u in units], UNIT_LOG_SIZE)
+    top.add_config("BIOS_PROMPT", "board")
     top.add_constant("QPX_UNITS", len(units))
     top.add_constant("QPX_UNIT_RAM_SIZE", UNIT_RAM_SIZE)
     top.add_constant("QPX_IDENTITY_PAGE", IDENTITY_PAGE)
