@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""The VCU118: a board top with a coprocessor, and one unit beside it."""
+"""The VCU118: a board top with a coprocessor, and its units beside it."""
 
 from migen import Case, ClockDomain, If, Instance, Signal
 from migen.fhdl.specials import Tristate
@@ -24,7 +24,6 @@ from litespi.modules import MT25QU01G
 from litespi.opcodes import SpiNorFlashOpCodes
 from litespi.phy.generic import LiteSPIXilinxUSPHY
 
-from qpx.lib import die
 from qpx.litex import cpu as qpx_cpu
 from qpx.litex.etherbone import DHCP_CLIENT_PORT, EtherboneAddress
 from qpx.litex.ethswitch import EthSwitch
@@ -264,16 +263,14 @@ def main(system, board, f_verilog):
         VivadoProgrammer(flash_part=FLASH_PART).flash(0, args.flash)
         return
 
-    if len(board.units) != 1:
-        die(f"{board.name}: the board top carries one unit, "
-            f"nodes names {len(board.units)}")
-
     platform = Platform()
-    unit = UnitSoC(platform, system, board, board.units[0], f_verilog,
-                   **parser.soc_argdict)
-    top = BoardSoC(platform, board, [unit])
+    units = [UnitSoC(platform, system, board, unit, f_verilog,
+                     **parser.soc_argdict) for unit in board.units]
+    top = BoardSoC(platform, board, units)
 
-    unit_builder, top_builder = builders(top, unit, parser, args.output_dir)
+    # The units boot one BIOS, which the first of them builds.
+    unit_builder, top_builder = builders(top, units[0], parser,
+                                         args.output_dir)
     if args.build:
         unit_builder.build()
         top_builder.build(**parser.toolchain_argdict)
