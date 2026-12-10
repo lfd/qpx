@@ -459,6 +459,7 @@ whose verbs and steps are the rows named `qpx-build`; `soc`, `overlay` and
 | `qpx-build soc`       | system, the netlists                            | `csr.json` of a platform       |
 | `qpx-build sim`       | system, the netlists, `[sim]`                   | host network, the simulator    |
 | `qpx-build bitstream` | system, one variant's netlist                   | a bitstream                    |
+| `qpx-build flash`     | system                                          | the identity record of a board |
 | qpx-vsim              | system, `layout`, `coupling`, `calib`           | nothing                        |
 | the quantum backends  | system, `layout`, `coupling`, `calib`           | nothing                        |
 | `qpx-build overlay`   | `csr.json`, `qpx.dtsi`                          | `qpx.overlay`                  |
@@ -505,3 +506,8 @@ csr.json    ──→ identity ──→ identity_<i>.bin, images_<i>.json
   address and the TFTP server come from DHCP, the kernel and `boot.json`
   from `build/sim/tftp`, which the step `tftp` fills. qpxd leases the
   address again.
+- The identity of a board is a record at address 0 of its flash: the magic
+  `QPXB`, a version, the number of its units, the CRC-32 of what follows,
+  `eb_mac`, and the record of each unit of `nodes`, in the order of the
+  ports.
+  `qpx-build flash` writes it.

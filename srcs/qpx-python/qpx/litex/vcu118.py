@@ -5,6 +5,7 @@ from migen import ClockDomain, Instance, Signal
 from migen.genlib.resetsync import AsyncResetSynchronizer
 
 from litex.build.parser import LiteXArgumentParser
+from litex.build.xilinx import VivadoProgrammer
 from litex.gen import LiteXModule
 from litex.soc.cores.clock import USIDELAYCTRL, USMMCM
 from litex.soc.cores.led import LedChaser
@@ -24,6 +25,8 @@ from qpx.litex.units import UnitSoC, add_units, builders
 
 IODELAY_HZ = 500e6
 DRAM_SIZE = 0x40000000
+# The primary flash, as Vivado names it.
+FLASH_PART = "mt25qu01g-spi-x1_x2_x4"
 
 
 class _CRG(LiteXModule):
@@ -96,7 +99,14 @@ def main(system, board, f_verilog):
     parser = LiteXArgumentParser(platform=xilinx_vcu118.Platform,
                                  description=__doc__)
     parser.set_defaults(cpu_type="vexiiriscv", cpu_variant="qpx")
+    parser.add_target_argument("--flash", metavar="FILE",
+                               help="Write FILE to the primary flash.")
     args = parser.parse_args()
+
+    # Vivado loads a bitstream of its own to reach the flash.
+    if args.flash:
+        VivadoProgrammer(flash_part=FLASH_PART).flash(0, args.flash)
+        return
 
     if len(board.units) != 1:
         die(f"{board.name}: the board top carries one unit, "

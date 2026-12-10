@@ -19,6 +19,7 @@ VERBS = {
     "sim": "build the simulation and run it",
     "bitstream": "build the bitstream of a board, or of every board",
     "load": "load the bitstream of a board",
+    "flash": "write the identity record of a board to its flash",
     "step": "run one step of the build",
     "setup": "install LiteX, build QEMU, fetch Zephyr; once per checkout",
     "help": "what the knobs take",
@@ -69,6 +70,16 @@ def do_load(tree, system, args):
     return 0
 
 
+def do_flash(tree, system, args):
+    if args.board is None:
+        die(f"flash needs a board ({', '.join(system.boards)})")
+    board = boards(tree, system, args.board, args.extra)[0]
+    nodes = ", ".join(str(u.id) for u in board.units())
+    board.say(f"flash, nodes {nodes}")
+    board.flash()
+    return 0
+
+
 def do_step(tree, system, args):
     common = [s.__name__ for s in steps.COMMON]
     platform = [s.__name__ for s in steps.PLATFORM]
@@ -92,7 +103,7 @@ def do_help(tree, system, args):
           f"   ({system.f_system})")
     print(f"CPU_TYPE    {' '.join(Sim.CPUS)}")
     print()
-    for verb in ("all", "sim", "bitstream", "load", "setup"):
+    for verb in ("all", "sim", "bitstream", "load", "flash", "setup"):
         target = "make" if verb == "all" else f"make {verb}"
         print(f"{target:<15} {VERBS[verb]}")
     return 0

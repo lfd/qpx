@@ -20,12 +20,12 @@ BUILD := tools/qpx-build --system $(QPX_SYSTEM) --build-dir $(BUILD_DIR) \
          --cpu-type $(CPU_TYPE) $(if $(BOARD),--board $(BOARD))
 
 .DEFAULT_GOAL := all
-.PHONY: all sim bitstream load help setup clean
+.PHONY: all sim bitstream load flash help setup clean
 
 # setup is once per checkout: LiteX, QEMU and Zephyr's workspace.
 # all stops short of compiling the simulator; sim compiles it, sets up the
 # host network with sudo, runs the simulator and takes the network down.
-all sim bitstream load help setup:
+all sim bitstream load flash help setup:
 	@$(BUILD) $@ -- $(EXTRA_ARGS)
 
 clean:

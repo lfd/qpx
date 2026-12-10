@@ -31,6 +31,21 @@ def make(*args):
     run("make", f"-j{NPROC}", *args, env=env)
 
 
+def mcs(data, at=0):
+    """data at an address of a flash, as the Intel HEX records of an .mcs."""
+    def record(kind, addr, payload):
+        body = bytes([len(payload), addr >> 8, addr & 0xff, kind]) + payload
+        return f":{body.hex().upper()}{-sum(body) & 0xff:02X}\n"
+
+    out = ""
+    for k in range(0, len(data), 16):
+        addr = at + k
+        if k == 0 or not addr & 0xffff:
+            out += record(4, 0, (addr >> 16).to_bytes(2, "big"))
+        out += record(0, addr & 0xffff, data[k:k + 16])
+    return out + record(1, 0, b"")
+
+
 class Tree:
     """The build directory and the sources it is made from."""
 
@@ -172,3 +187,10 @@ class Board(Platform):
 
     def load(self):
         self.litex("--load")
+
+    def flash(self):
+        """Write the board's identity record to its flash."""
+        f_mcs = self.f_dir / "identity.mcs"
+        f_mcs.parent.mkdir(parents=True, exist_ok=True)
+        f_mcs.write_text(mcs(self.board.identity()))
+        self.litex("--flash", f_mcs)

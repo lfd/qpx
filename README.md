@@ -210,6 +210,7 @@ they take.
 | `sim`                      | the same, then the host network (root) and the simulator           |
 | `bitstream`                | build Zephyr and the bitstream of `BOARD`, or of every board       |
 | `load`                     | load the bitstream of `BOARD` onto the board                       |
+| `flash`                    | write the identity record of `BOARD` to its flash                  |
 | `help`                     | list the systems, the boards and the CPU types                     |
 | `setup`                    | LiteX, QEMU and Zephyr's workspace, once per checkout              |
 | `clean`                    | remove `build/`                                                    |
