@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* What the coprocessor does for its board: its units. */
+/* What the coprocessor does for its board: its units and its Etherbone. */
 
 #include <errno.h>
 #include <stdint.h>
@@ -20,6 +20,9 @@
 #include "qpx_identity.h"
 
 #define CONSOLE_ESCAPE	0x1d
+#define DHCP_TRIES	10
+#define DHCP_DONE	(1 << CSR_ETHERBONE_ADDRESS_STATUS_DONE_OFFSET)
+#define DHCP_TIMEOUT	(1 << CSR_ETHERBONE_ADDRESS_STATUS_TIMEOUT_OFFSET)
 /* Ahead of the serial boot; the BIOS goes on with its sequence after it. */
 #define BOOT_PRIORITY	-10
 #define BOOT_CONTINUE	1
@@ -120,16 +123,56 @@ static void units_up(const struct qpx_board_identity *board)
 	printf("units: %u released\n", board->units);
 }
 
+/* Etherbone gets the MAC of the record and asks DHCP for its address. */
+static int etherbone_up(const struct qpx_board_identity *board)
+{
+	const uint8_t *mac = board->eb_mac;
+	unsigned int try;
+	uint32_t status;
+	uint64_t value;
+	unsigned int i;
+	uint32_t ip;
+
+	value = 0;
+	for (i = 0; i < sizeof(board->eb_mac); i++)
+		value = value << 8 | mac[i];
+	etherbone_address_mac_write(value);
+	printf("etherbone: %02x:%02x:%02x:%02x:%02x:%02x asks for an address\n",
+	       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+	for (try = 1; try <= DHCP_TRIES; try++) {
+		etherbone_address_start_write(1);
+		do {
+			status = etherbone_address_status_read();
+		} while (!(status & DHCP_DONE));
+		if (!(status & DHCP_TIMEOUT))
+			break;
+		printf("etherbone: no answer, try %u of %u\n", try, DHCP_TRIES);
+	}
+	if (status & DHCP_TIMEOUT) {
+		printf("etherbone: no address\n");
+		return -ETIMEDOUT;
+	}
+
+	ip = etherbone_address_ip_read();
+	printf("etherbone: %u.%u.%u.%u\n", (unsigned int)(ip >> 24),
+	       (unsigned int)(ip >> 16) & 0xff, (unsigned int)(ip >> 8) & 0xff,
+	       (unsigned int)ip & 0xff);
+	return 0;
+}
+
 /* The board is set up from its record; without one nothing is touched. */
 static int board_up(void)
 {
 	const struct qpx_board_identity *board;
+	int err;
 
 	board = board_identity();
 	if (!board)
 		return -ENOENT;
 	units_up(board);
-	return 0;
+	err = etherbone_up(board);
+	return err;
 }
 
 static int board_boot(void)
