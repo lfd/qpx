@@ -25,10 +25,10 @@ from litex.soc.integration.builder  import *
 from litex.soc.integration.soc      import *
 
 from liteeth.phy.model import LiteEthPHYModel
-from liteeth.mac       import LiteEthMAC
 
 from qpx.litex        import cpu as qpx_cpu
 from qpx.litex.engine import add_qpx, add_qpx_sources, qpx_ro_in_slots
+from qpx.litex.ethernet import add_ethernet
 from qpx.litex.firmware import add_firmware
 from qpx.lib          import IDENTITY_PAGE, add_system_arg, read_system
 
@@ -283,49 +283,7 @@ class SimSoC(SoCCore):
         # Ethernet ---------------------------------------------------------------------------------
         if with_ethernet:
             self.ethphy = LiteEthPHYModel(self.platform.request("eth", 0))
-            self.add_constant("HW_PREAMBLE_CRC");
-
-            self.ethmac = ethmac = LiteEthMAC(
-                phy        = self.ethphy,
-                dw         = 32,
-                interface  = "wishbone",
-                endianness = self.cpu.endianness,
-                nrxslots   = 8,
-            )
-            ethmac_rx_region_size = ethmac.rx_slots.constant*ethmac.slot_size.constant
-            ethmac_tx_region_size = ethmac.tx_slots.constant*ethmac.slot_size.constant
-            ethmac_region_size    = ethmac_rx_region_size + ethmac_tx_region_size
-            self.bus.add_region("ethmac", SoCRegion(
-                origin = self.mem_map.get("ethmac", None),
-                size   = ethmac_region_size,
-                linker = True,
-                cached = False,
-            ))
-            # Not linker regions: VexiiRiscv only generates PMAs for regions
-            # forwarded to it, and linker regions are filtered out. Without a
-            # PMA every buffer access raises a store/load access fault.
-            ethmac_rx_region = SoCRegion(
-                origin = self.bus.regions["ethmac"].origin + 0,
-                size   = ethmac_rx_region_size,
-                cached = False,
-            )
-            self.bus.add_slave(name="ethmac_rx", slave=ethmac.bus_rx, region=ethmac_rx_region)
-            ethmac_tx_region = SoCRegion(
-                origin = self.bus.regions["ethmac"].origin + ethmac_rx_region_size,
-                size   = ethmac_tx_region_size,
-                cached = False,
-            )
-            self.bus.add_slave(name="ethmac_tx", slave=ethmac.bus_tx, region=ethmac_tx_region)
-
-            # Add IRQs (if enabled).
-            if self.irq.enabled:
-                self.irq.add("ethmac", use_loc_if_exists=True)
-
-            # Avoid software reset of the simulated Ethernet PHY.
-            self.add_constant("ETH_PHY_NO_RESET")
-
-            self.add_constant("ETH_UDP_BROADCAST")
-            self.add_constant("ETH_WITH_DHCP")
+            add_ethernet(self, self.ethphy)
 
         # Sim Finish -------------------------------------------------------------------------------
         # Software-triggered $finish; any unit ends the whole simulation.
@@ -571,7 +529,6 @@ def main():
             ram = unit.bus.regions["main_ram"]
             unit.add_constant("QPX_IDENTITY_ADDR",
                               ram.origin + ram.size - IDENTITY_PAGE)
-            unit.add_constant("ETH_DYNAMIC_IP")
         if args.cpu_hz:
             unit.add_config("WALL_CLOCK_FREQUENCY", args.cpu_hz)
         sim_config.add_clocker(("sys_clk", i), freq_hz=sys_clk_freq)
