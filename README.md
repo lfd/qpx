@@ -49,7 +49,7 @@ The simulation runs the RTL of the whole system:
 
 - One complete SoC per unit, that is per `[nodes.N]` entry of `system.toml`
   with a `unit`, each netbooting Zephyr into simulated SDRAM, each taking its
-  identity from its own descriptor.
+  identity from its own identity record.
 - Their QPX engines on one shared, phase-locked clock, counting the same
   global timebase.
 - The link between them, with the configured publish latency: a change of
@@ -152,8 +152,8 @@ Program
 Unit, instantiated once per `[nodes.N]` entry with a `unit`
 
 - VexiiRiscv rv32, M-mode only. The LiteX BIOS netboots Zephyr over DHCP
-  and TFTP under the MAC of the descriptor; nothing runs below Zephyr.
-- One `zephyr.bin` for the whole system. Identity comes from a descriptor in
+  and TFTP under the MAC of its identity record; nothing runs below Zephyr.
+- One `zephyr.bin` for the whole system. Identity comes from a record in
   the last page of SDRAM, which the devicetree withholds from the kernel.
 - The devicetree declares `qpx`, which is how the operating system discovers
   underlying hardware parameters.
@@ -247,9 +247,9 @@ Unit count, wiring and publish latency belong to the configuration bundle,
 not the build: `configs/<name>/system.toml`, described in `doc/CONFIG.md`.
 
 A bitstream is built per `[board.<name>]` of the system and lands in
-`build/<name>/`. The descriptor in the SDRAM of a board decides which node of
-the system the board is, so two boards of the same variant run the same
-bitstream.
+`build/<name>/`. The identity record in the SDRAM of a board decides which
+node of the system the board is, so two boards of the same variant run the
+same bitstream.
 
 ## License
 

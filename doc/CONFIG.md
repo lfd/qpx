@@ -158,8 +158,8 @@ An entry describes one bitstream: a board that carries one unit.
 | `sys_clk_hz` | yes      | clock of the CPU in Hz                   |
 | `qpx_clk_hz` | yes      | clock of the engine in Hz                |
 
-The name is free. The node of a board follows from the descriptor in its
-SDRAM, so all boards of one variant run the same bitstream.
+The name is free. The node of a board follows from the identity record in
+its SDRAM, so all boards of one variant run the same bitstream.
 
 ```toml
 [board.vcu118_3q5c]
