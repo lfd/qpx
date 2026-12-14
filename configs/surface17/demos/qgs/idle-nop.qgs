@@ -1,0 +1,25 @@
+# A block of a nop alone: unit 2 holds a1, which only the cz of unit 0 touches.
+# The block asks for the reset of unit 2 and plays nothing.
+# Results: d1 -> l1 on unit 0, d3 -> l1 on unit 1.
+
+.unit 0 qpx-ee
+    0   rz    d1.xy rad 3*PI/2
+    1   pulse d1.xy x90
+    12  pulse a1.d1 cz         # the coupler, u0.ch7; a1 is on unit 2
+    22  rz    d1.xy rad PI
+    1   pulse d1.xy x90
+    10  probe d1
+    35  measure d1
+    305 readback d1 l1 result
+.end
+
+.unit 1 qpx-ee
+    0   pulse d3.xy x180
+    10  probe d3
+    35  measure d3
+    305 readback d3 l1 result
+.end
+
+.unit 2 qpx-ee
+    0   nop
+.end

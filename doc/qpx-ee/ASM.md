@@ -433,10 +433,9 @@ block with a lone `halt` and the same `UNIT_MASK`.
   those that read 1 and clears the bits. The bits are the highest local bits
   the written text does not use. The readbacks of the reset are not part of
   the result map. Lowering requires a positive `d_ro`.
-- A unit block is active iff it contains an instruction other than `nop`.
-  Lowering evaluates this twice. On the written text it gives the units that
-  receive the entry barrier. On the text including the generated reset it
-  gives the units of `UNIT_MASK` and the units that receive the stop barrier.
+- A unit is active iff the source holds a block for it, whatever the block
+  contains. The active units are the units of `UNIT_MASK`, and they receive
+  the entry barrier and the stop barrier.
 - A barrier is generated iff its set of active units has more than one member
   ([SYNC.md](SYNC.md)); the stop barrier requires a positive `d_pub`. The grid
   period of a barrier is the largest divisor of `d_pub`, not above 127, under

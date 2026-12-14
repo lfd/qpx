@@ -401,10 +401,8 @@ object Asm {
     if (machine.dRo <= 0 && blocks.nonEmpty)
       throw new AsmError("the generated reset needs the system's d_ro: pass --system")
 
-    val active  = activeUnits(blocks)
-    val barrier = active.size > 1
-    val period  = gridPeriod(blocks.filter(b => active.contains(b.unit)),
-                             machine, barrier)
+    val barrier = blocks.size > 1
+    val period  = gridPeriod(blocks, machine, barrier)
     val gap     = roundUp(machine.window + 4, period)
 
     // Each reset is padded to the longest, so every unit reaches the barrier on one residue.
@@ -420,7 +418,7 @@ object Asm {
       heads.get(i + 1).foreach { u =>
         val (text, len) = resets(u)
         patched ++= text
-        if (barrier && active.contains(u))
+        if (barrier)
           patched ++= barrierLines(u, period, longest - len + 4, "prologue")
         patched += f"    $gap%-4d nop"
         patched += "__body:"
@@ -464,13 +462,8 @@ object Asm {
     out.mkString("\n")
   }
 
-  // A unit is active iff it holds any instruction besides nop and halt.
-  private def activeUnits(blocks : Seq[UnitBuf]) : Seq[Int] =
-    blocks.filter(_.raws.exists(r => r.mnem != "nop" && r.mnem != "halt"))
-      .map(_.unit).sorted
-
-  // The barrier grid: the largest divisor of d_pub all paths of all active units agree on.
-  private def gridPeriod(active : Seq[UnitBuf], machine : Machine,
+  // The barrier grid: the largest divisor of d_pub all paths of all blocks agree on.
+  private def gridPeriod(blocks : Seq[UnitBuf], machine : Machine,
                          barrier : Boolean) : Int =
     if (!barrier) 1
     else {
@@ -478,8 +471,8 @@ object Asm {
         "a multi-unit program needs the system's d_pub: pass --system")
       (machine.dPub to 1 by -1).find(p =>
         machine.dPub % p == 0 && p <= Isa.deltaMax &&
-        active.forall(b => residues(b, p).isDefined)).getOrElse {
-          val units = active.filter(b => residues(b, 1).isEmpty).map(_.unit)
+        blocks.forall(b => residues(b, p).isDefined)).getOrElse {
+          val units = blocks.filter(b => residues(b, 1).isEmpty).map(_.unit)
           throw new AsmError(s".unit ${units.mkString(", ")}: " +
             "a branch target is outside the unit's program")
         }
@@ -537,15 +530,14 @@ object Asm {
     val blocks = parse(src).blocks
     blocks.foreach(resolve(_, machine))
 
-    val active = activeUnits(blocks)
+    // A unit is active iff the source holds a block for it.
+    val active = blocks.map(_.unit).sorted
     val mask = if (active.isEmpty) "0" else active.map("u" + _).mkString(" | ")
 
-    val multi = active.size > 1
-    val period = gridPeriod(blocks.filter(b => active.contains(b.unit)),
-                            machine, multi)
+    val barrier = blocks.size > 1
+    val period = gridPeriod(blocks, machine, barrier)
 
     val epilogues = blocks.map { blk =>
-      val barrier = multi && active.contains(blk.unit)
       val (eFt, exits) =
         if (barrier) residues(blk, period).get
         else (0, blk.raws.zipWithIndex.collect {
