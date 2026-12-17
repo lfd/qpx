@@ -635,8 +635,10 @@ object Asm {
     }
     for ((q, b) <- qubits.zip(bits))
       add(if (q == qubits.head) m.dRo + 4 else 1, s"readback $q l$b")
+    // A burst of k posted instructions after a readback leads by k + 1.
+    val lead = qubits.size + 1
     for ((q, b) <- qubits.zip(bits))
-      add(if (q == qubits.head) 8 else 0, s"pulsenz l$b $q.xy $resetGate")
+      add(if (q == qubits.head) lead else 0, s"pulsenz l$b $q.xy $resetGate")
     for (b <- bits) add(4, s"clear l$b")
     (lines.toSeq, total)
   }
