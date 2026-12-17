@@ -396,6 +396,9 @@ def add_noise_args(p):
     p.add_argument("--readout", type=float, default=0.0, metavar="P",
                    help="M(P): this chance that a measurement is reported "
                         "wrongly; the register keeps what it collapsed to")
+    p.add_argument("--no-idle", action="store_true",
+                   help="no idle noise: the calibration's t1/t2 stay unread, "
+                        "the knobs above apply")
     p.add_argument("--no-noise", action="store_true",
                    help="a clean register: the calibration's t1/t2 stay "
                         "unread")
@@ -419,6 +422,8 @@ def noise_args_ok(args):
 def pauli_noise(args, t1t2):
     if args.no_noise:
         return PauliNoise()
+    if args.no_idle:
+        t1t2 = None
     if args.depolarize:
         return PauliNoise(args.depolarize, args.depolarize, 0.0, args.readout,
                           t1t2)

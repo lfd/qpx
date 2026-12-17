@@ -24,7 +24,8 @@ register of one simulated system. Each model is one binary:
 - `qpx-qsim-stim` takes `--depolarize1`, `--depolarize2`, `--depolarize` and
   `--readout`. Noise per time is the Pauli twirl of amplitude and phase
   damping over the idle spans of each qubit, from the `dt` lines and the
-  `t1` and `t2` of the calibration. `--no-noise` disables all of it. An
+  `t1` and `t2` of the calibration. `--no-idle` disables the noise per time
+  and keeps the other options; `--no-noise` disables all of it. An
   angle off a multiple of π/2 is answered `err`.
 - `qpx-qsim-clifft` takes the options of `qpx-qsim-stim`. It draws each noise
   event itself and inserts the Pauli into the circuit as a gate.
